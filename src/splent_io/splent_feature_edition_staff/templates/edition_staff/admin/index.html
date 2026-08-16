@@ -1,0 +1,29 @@
+{% extends "base_template.html" %}
+{% block title %}{{ _('Edition staff') }}{% endblock %}
+{% block content %}
+<div class="mb-4">
+    <h1 class="h3 mb-0">{{ _('Edition staff') }}</h1>
+    <p class="text-muted mb-0">{{ _('Who can manage each edition. A person only ever manages the edition they are assigned to.') }}</p>
+</div>
+{% with messages = get_flashed_messages(with_categories=true) %}
+    {% for category, message in messages %}<div class="alert alert-{{ 'danger' if category == 'danger' else 'success' }} py-2">{{ message }}</div>{% endfor %}
+{% endwith %}
+<div class="card">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead><tr><th>{{ _('Edition') }}</th><th class="text-center">{{ _('Staff') }}</th><th></th></tr></thead>
+            <tbody>
+            {% for e in editions %}
+                <tr>
+                    <td><strong>{{ e.name }}</strong>{% if not e.published %} <span class="badge bg-warning text-dark">{{ _('draft') }}</span>{% endif %}</td>
+                    <td class="text-center">{{ counts.get(e.id, 0) }}</td>
+                    <td class="text-end"><a class="btn btn-sm btn-outline-primary" href="{{ url_for('edition_staff.admin_edition', edition_id=e.id) }}">{{ _('Manage staff') }}</a></td>
+                </tr>
+            {% else %}
+                <tr><td colspan="3" class="text-muted">{{ _('No editions yet.') }}</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

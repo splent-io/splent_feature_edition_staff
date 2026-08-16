@@ -1,0 +1,60 @@
+[build-system]
+requires = ["setuptools>=80.3.1", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "splent_feature_edition_staff"
+version = "0.0.1"
+readme = "README.md"
+requires-python = ">=3.13"
+
+dependencies = [
+
+]
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+include-package-data = true
+
+[tool.setuptools.packages.find]
+where = ["src"]
+exclude = ["*.tests", "*.tests.*"]
+
+[tool.splent]
+cli_version = "1.21.1"
+
+[tool.splent.contract]
+description = "WordPress-style editorial roles scoped to a single edition (editor/author/contributor), refining events with an author and gating the events/editions admin"
+archetype = "full"
+
+[tool.splent.contract.provides]
+routes     = ["/admin/editions/<int:edition_id>/staff", "/admin/editions/<int:edition_id>/staff/assign", "/admin/editions/<int:edition_id>/staff/<int:user_id>/revoke", "/admin/staff"]
+blueprints = []
+models     = ["EditionStaff"]
+commands   = ["hello"]
+hooks      = ["layout.authenticated_sidebar"]
+services   = ["EditionStaffService"]
+signals    = []
+translations = ["en", "es"]
+docker     = []
+
+[tool.splent.contract.requires]
+features = ["auth", "editions"]
+features_manual = ["auth", "editions"]
+env_vars = []
+signals  = []
+
+[tool.splent.contract.extensible]
+services  = ["EditionStaffService"]
+templates = ["edition_staff/admin/edition.html", "edition_staff/admin/index.html"]
+models    = ["EditionStaff"]
+hooks     = ["layout.authenticated_sidebar"]
+routes    = false
+
+[tool.splent.refinement]
+refines = "splent_feature_events"
+
+[tool.splent.refinement.extends]
+models = [{ target = "Event", mixin = "EventOwnerMixin" }]
+
+[tool.splent.config]
