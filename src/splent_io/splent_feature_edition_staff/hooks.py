@@ -15,9 +15,15 @@ def staff_admin_link():
             return ""
     except Exception:
         return ""
-    active = "active" if request.endpoint and (
-        request.endpoint.startswith("edition_staff.") or "staff" in (request.endpoint or "")
-    ) else ""
+    active = (
+        "active"
+        if request.endpoint
+        and (
+            request.endpoint.startswith("edition_staff.")
+            or "staff" in (request.endpoint or "")
+        )
+        else ""
+    )
     return (
         f'<li class="sidebar-item {active}">'
         f'<a class="sidebar-link" href="{url_for("edition_staff.admin_index")}">'

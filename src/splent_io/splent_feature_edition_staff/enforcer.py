@@ -43,7 +43,9 @@ def install(app):
     @app.before_request
     def _enforce_edition_scope():
         endpoint = request.endpoint or ""
-        if not (endpoint.startswith("events.admin") or endpoint.startswith("editions.admin")):
+        if not (
+            endpoint.startswith("events.admin") or endpoint.startswith("editions.admin")
+        ):
             return None
         if not current_user.is_authenticated:
             return None  # let @login_required send them to the login page
@@ -83,11 +85,17 @@ def install(app):
             if not svc.can(current_user, "create_event", edition_id):
                 abort(403)
             return None
-        if endpoint in ("events.admin_edit", "events.admin_move", "events.admin_delete"):
+        if endpoint in (
+            "events.admin_edit",
+            "events.admin_move",
+            "events.admin_delete",
+        ):
             event = _event(args.get("event_id"))
             if event is None:
                 return None  # let the view 404
-            action = "delete_event" if endpoint == "events.admin_delete" else "edit_event"
+            action = (
+                "delete_event" if endpoint == "events.admin_delete" else "edit_event"
+            )
             if not svc.can(current_user, action, event.edition_id, obj=event):
                 abort(403)
             return None

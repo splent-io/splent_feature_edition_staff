@@ -55,7 +55,9 @@ def _enforce_contributor_draft(target):
     try:
         from splent_framework.services.service_locator import service_proxy
 
-        if service_proxy("EditionStaffService").forces_draft(user, getattr(target, "edition_id", None)):
+        if service_proxy("EditionStaffService").forces_draft(
+            user, getattr(target, "edition_id", None)
+        ):
             target.published = False
     except Exception:
         pass

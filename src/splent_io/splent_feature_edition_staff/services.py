@@ -23,10 +23,18 @@ class EditionStaffService(BaseService):
     # ── Roles ───────────────────────────────────────────────────────────
     @staticmethod
     def is_admin(user) -> bool:
-        return bool(user and getattr(user, "is_authenticated", False) and getattr(user, "role", "") == "admin")
+        return bool(
+            user
+            and getattr(user, "is_authenticated", False)
+            and getattr(user, "role", "") == "admin"
+        )
 
     def role_of(self, user, edition_id) -> str | None:
-        if user is None or not getattr(user, "is_authenticated", False) or not edition_id:
+        if (
+            user is None
+            or not getattr(user, "is_authenticated", False)
+            or not edition_id
+        ):
             return None
         row = self.repository.get(user.id, int(edition_id))
         return row.role if row else None
@@ -46,7 +54,11 @@ class EditionStaffService(BaseService):
         editor-only). Empty for a global admin, who manages every edition."""
         if user is None or not getattr(user, "is_authenticated", False):
             return []
-        return [s.edition_id for s in self.repository.for_user(user.id) if s.role == "editor"]
+        return [
+            s.edition_id
+            for s in self.repository.for_user(user.id)
+            if s.role == "editor"
+        ]
 
     def manages_staff_anywhere(self, user) -> bool:
         """Whether the staff manager should be offered at all: administrators
@@ -62,7 +74,9 @@ class EditionStaffService(BaseService):
         role = self.role_of(user, edition_id)
         if role is None:
             return False
-        owns = obj is not None and getattr(obj, "created_by", None) == getattr(user, "id", None)
+        owns = obj is not None and getattr(obj, "created_by", None) == getattr(
+            user, "id", None
+        )
         if action == "view_admin":
             return True
         if action == "create_event":

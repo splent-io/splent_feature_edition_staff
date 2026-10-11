@@ -12,12 +12,22 @@ from splent_io.splent_feature_edition_staff.services import EditionStaffService
 
 def _user(email):
     u = User(email=email, password="secret123", active=True, role="user")
-    db.session.add(u); db.session.commit(); return u
+    db.session.add(u)
+    db.session.commit()
+    return u
 
 
 def _edition(name, year):
-    e = Edition(name=name, slug=name.lower().replace(" ", "-"), starts_on=date(year, 11, 1), ends_on=date(year, 11, 2), published=True)
-    db.session.add(e); db.session.commit(); return e
+    e = Edition(
+        name=name,
+        slug=name.lower().replace(" ", "-"),
+        starts_on=date(year, 11, 1),
+        ends_on=date(year, 11, 2),
+        published=True,
+    )
+    db.session.add(e)
+    db.session.commit()
+    return e
 
 
 def test_assign_is_idempotent_and_scoped(test_client):

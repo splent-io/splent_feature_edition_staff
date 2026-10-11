@@ -9,7 +9,9 @@ class EditionStaffRepository(BaseRepository):
         super().__init__(EditionStaff)
 
     def get(self, user_id: int, edition_id: int) -> EditionStaff | None:
-        return EditionStaff.query.filter_by(user_id=user_id, edition_id=edition_id).first()
+        return EditionStaff.query.filter_by(
+            user_id=user_id, edition_id=edition_id
+        ).first()
 
     def for_user(self, user_id: int) -> list[EditionStaff]:
         return EditionStaff.query.filter_by(user_id=user_id).all()

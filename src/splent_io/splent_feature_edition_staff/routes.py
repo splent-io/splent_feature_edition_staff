@@ -31,7 +31,10 @@ def _users_by_id(ids):
 
 
 def _require_admin_or_editor(edition_id):
-    if not (staff_service.is_admin(current_user) or staff_service.can(current_user, "manage_staff", edition_id)):
+    if not (
+        staff_service.is_admin(current_user)
+        or staff_service.can(current_user, "manage_staff", edition_id)
+    ):
         abort(403)
 
 
@@ -47,7 +50,9 @@ def admin_index():
         if not editions:
             abort(403)
     counts = {e.id: len(staff_service.list_for_edition(e.id)) for e in editions}
-    return render_template("edition_staff/admin/index.html", editions=editions, counts=counts)
+    return render_template(
+        "edition_staff/admin/index.html", editions=editions, counts=counts
+    )
 
 
 @edition_staff_bp.route("/admin/editions/<int:edition_id>/staff", methods=["GET"])
@@ -66,7 +71,9 @@ def admin_edition(edition_id):
     )
 
 
-@edition_staff_bp.route("/admin/editions/<int:edition_id>/staff/assign", methods=["POST"])
+@edition_staff_bp.route(
+    "/admin/editions/<int:edition_id>/staff/assign", methods=["POST"]
+)
 @login_required
 def admin_assign(edition_id):
     _require_admin_or_editor(edition_id)
@@ -89,7 +96,9 @@ def admin_assign(edition_id):
         password = (request.form.get("password") or "").strip()
         if len(password) < 6:
             flash("New users need a password of at least 6 characters.", "danger")
-            return redirect(url_for("edition_staff.admin_edition", edition_id=edition_id))
+            return redirect(
+                url_for("edition_staff.admin_edition", edition_id=edition_id)
+            )
         user = User(email=email, password=password, active=True, role="user")
         db.session.add(user)
         db.session.commit()
@@ -97,14 +106,19 @@ def admin_assign(edition_id):
 
     staff_service.assign(user.id, edition_id, role)
     flash(
-        (f"Created {email} and assigned as {ROLE_LABELS[role]}." if created
-         else f"{email} is now {ROLE_LABELS[role]} of this edition."),
+        (
+            f"Created {email} and assigned as {ROLE_LABELS[role]}."
+            if created
+            else f"{email} is now {ROLE_LABELS[role]} of this edition."
+        ),
         "success",
     )
     return redirect(url_for("edition_staff.admin_edition", edition_id=edition_id))
 
 
-@edition_staff_bp.route("/admin/editions/<int:edition_id>/staff/<int:user_id>/revoke", methods=["POST"])
+@edition_staff_bp.route(
+    "/admin/editions/<int:edition_id>/staff/<int:user_id>/revoke", methods=["POST"]
+)
 @login_required
 def admin_revoke(edition_id, user_id):
     _require_admin_or_editor(edition_id)

@@ -9,7 +9,9 @@ def _svc(role_map=None, admin=False):
     """A service whose role_of/is_admin are stubbed, so can() is tested alone."""
     svc = EditionStaffService.__new__(EditionStaffService)
     role_map = role_map or {}
-    svc.role_of = lambda user, edition_id: role_map.get(int(edition_id)) if edition_id else None
+    svc.role_of = (
+        lambda user, edition_id: role_map.get(int(edition_id)) if edition_id else None
+    )
     svc.is_admin = staticmethod(lambda user: admin)
     return svc
 
@@ -24,7 +26,14 @@ def _event(owner=1, edition=10):
 
 def test_admin_can_do_everything():
     svc = _svc(admin=True)
-    for action in ("create_event", "edit_event", "publish_event", "delete_event", "manage_edition", "manage_staff"):
+    for action in (
+        "create_event",
+        "edit_event",
+        "publish_event",
+        "delete_event",
+        "manage_edition",
+        "manage_staff",
+    ):
         assert svc.can(_user(), action, 10, obj=_event(owner=999)) is True
 
 

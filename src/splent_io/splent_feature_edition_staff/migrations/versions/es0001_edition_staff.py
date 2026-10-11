@@ -28,7 +28,9 @@ def upgrade():
         sa.ForeignKeyConstraint(["user_id"], ["user.id"], ondelete="CASCADE"),
         sa.ForeignKeyConstraint(["edition_id"], ["edition.id"], ondelete="CASCADE"),
         sa.PrimaryKeyConstraint("id"),
-        sa.UniqueConstraint("user_id", "edition_id", name="uq_edition_staff_user_edition"),
+        sa.UniqueConstraint(
+            "user_id", "edition_id", name="uq_edition_staff_user_edition"
+        ),
     )
     op.create_index("ix_edition_staff_user_id", "edition_staff", ["user_id"])
     op.create_index("ix_edition_staff_edition_id", "edition_staff", ["edition_id"])
@@ -36,7 +38,12 @@ def upgrade():
     op.add_column("event", sa.Column("created_by", sa.Integer(), nullable=True))
     op.create_index("ix_event_created_by", "event", ["created_by"])
     op.create_foreign_key(
-        "fk_event_created_by_user", "event", "user", ["created_by"], ["id"], ondelete="SET NULL"
+        "fk_event_created_by_user",
+        "event",
+        "user",
+        ["created_by"],
+        ["id"],
+        ondelete="SET NULL",
     )
 
 

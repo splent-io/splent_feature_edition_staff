@@ -24,15 +24,23 @@ class EditionStaff(db.Model):
 
     __tablename__ = "edition_staff"
     __table_args__ = (
-        db.UniqueConstraint("user_id", "edition_id", name="uq_edition_staff_user_edition"),
+        db.UniqueConstraint(
+            "user_id", "edition_id", name="uq_edition_staff_user_edition"
+        ),
     )
 
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(
-        db.Integer, db.ForeignKey("user.id", ondelete="CASCADE"), nullable=False, index=True
+        db.Integer,
+        db.ForeignKey("user.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
     )
     edition_id = db.Column(
-        db.Integer, db.ForeignKey("edition.id", ondelete="CASCADE"), nullable=False, index=True
+        db.Integer,
+        db.ForeignKey("edition.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
     )
     role = db.Column(db.String(32), nullable=False, default="author")
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
