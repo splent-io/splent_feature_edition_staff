@@ -23,6 +23,10 @@ with 403. For every other screen, and for the site administrator, it passes
 and the roles decide. Versions of events and editions that only ask for a
 login never consult the policy, and the enforcer alone keeps them narrowed.
 
+The enforcer also refuses a deactivated account whose session is still live,
+the site administrator's included, as role_required does, so a version of
+events or editions that only asks for a login is covered too.
+
 The site administrator (User.role == 'admin') passes every check. A user with
 no edition role is refused the events/editions admin entirely.
 """
@@ -159,6 +163,10 @@ def enforce_edition_scope():
     if not current_user.is_authenticated:
         return None  # let the view's gate send them to the login page
     svc = _svc()
+    # A deactivated account whose session is still live manages nothing,
+    # also on a screen whose own gate only asks for a login.
+    if not svc.is_active_account(current_user):
+        abort(403)
     if svc.is_admin(current_user):
         return None
 

@@ -45,14 +45,16 @@ The enforcer narrows them. A `before_request` hook runs ahead of the screens
 under `events.admin` and `editions.admin` and answers 403 when the account's
 role in the edition at hand does not allow the action, such as an author
 editing someone else's event, an editor opening another edition, or anyone
-but the site administrator creating an edition. The gallery, posters and
-sponsors screens of an edition ask for the same capability as editing the
-edition, `manage_edition`, so only its editor opens them. The enforcer
-refuses every account that is neither the site administrator nor on the
-staff of some edition, a panel account with the `staff` role included, and
-it refuses by default: a screen that is not in `STAFF_ENDPOINTS`, such as one
-a later version of events or editions adds, stays closed to the staff of an
-edition until it is added there with its check.
+but the site administrator creating an edition. A deactivated account whose
+session is still live gets 403 there, the site administrator's included. The
+gallery, posters and sponsors screens of an edition ask for the same
+capability as editing the edition, `manage_edition`, so only its editor
+opens them. The enforcer refuses every account that is neither the site
+administrator nor on the staff of some edition, a panel account with the
+`staff` role included, and it refuses by default: a screen that is not in
+`STAFF_ENDPOINTS`, such as one a later version of events or editions adds,
+stays closed to the staff of an edition until it is added there with its
+check.
 
 The access policy lets the staff in. The screens of events and editions ask
 for a panel role (`admin` or `staff`), which the staff of an edition do not
@@ -72,6 +74,7 @@ decide.
 | site administrator           | every screen              | shown                     |
 | editor, author, contributor of an edition | what the role table allows in that edition | shown |
 | `staff` role, no edition     | 403                       | hidden                    |
+| deactivated account          | 403                       | hidden                    |
 | any other account            | 403                       | hidden                    |
 
 Every other panel screen still asks for its own role, so the staff of an

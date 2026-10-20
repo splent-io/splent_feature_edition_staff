@@ -6,6 +6,10 @@ editor whose session was still live could assign and revoke staff and create
 accounts. auth's user loader ends such a session, so over HTTP the account is
 sent to log in; these tests sign the account in directly and dispatch the
 views, as a product whose sign-in keeps the session would serve them.
+
+The enforcer refuses such an account in the events and editions admin too,
+so a version of those features whose screens only ask for a login is covered
+as well.
 """
 
 from datetime import date
@@ -16,6 +20,7 @@ from werkzeug.exceptions import Forbidden
 
 from splent_framework.db import db
 from splent_io.splent_feature_auth.models import User
+from splent_io.splent_feature_edition_staff.enforcer import enforce_edition_scope
 from splent_io.splent_feature_edition_staff.hooks import staff_admin_link
 from splent_io.splent_feature_edition_staff.models import EditionStaff
 from splent_io.splent_feature_edition_staff.services import EditionStaffService
@@ -130,3 +135,27 @@ def test_the_staff_manager_is_offered_only_to_an_active_account(
         assert EditionStaffService().manages_staff_anywhere(user) is offered
         login_user(user)
         assert ("/admin/staff" in staff_admin_link()) is offered
+
+
+@pytest.mark.parametrize(
+    "key, refused",
+    [
+        ("inactive_editor", True),
+        ("inactive_admin", True),
+        ("editor", False),
+        ("admin", False),
+    ],
+)
+@pytest.mark.parametrize("url", ["/admin/events", "/admin/editions"])
+def test_the_enforcer_refuses_a_deactivated_account(test_client, url, key, refused):
+    """Asked of the hook itself, ahead of any view, as it is asked before a
+    screen that only checks for a login."""
+    app = test_client.application
+    ids = _setup(app)
+    with app.test_request_context(url):
+        login_user(db.session.get(User, ids[key]))
+        if refused:
+            with pytest.raises(Forbidden):
+                enforce_edition_scope()
+        else:
+            assert enforce_edition_scope() is None
