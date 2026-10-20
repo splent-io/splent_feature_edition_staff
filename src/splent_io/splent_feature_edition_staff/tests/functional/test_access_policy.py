@@ -11,6 +11,7 @@ refusing them.
 """
 
 from datetime import date
+from types import MappingProxyType
 
 import pytest
 from flask import request, url_for
@@ -21,7 +22,12 @@ from werkzeug.routing import Rule
 from splent_framework.db import db
 from splent_io.splent_feature_auth.models import User
 from splent_io.splent_feature_edition_staff import enforcer
-from splent_io.splent_feature_edition_staff.enforcer import staff_of_some_edition
+from splent_io.splent_feature_edition_staff.enforcer import (
+    ADMIN_ONLY_ENDPOINTS,
+    ADMIN_PREFIXES,
+    STAFF_ENDPOINTS,
+    staff_of_some_edition,
+)
 from splent_io.splent_feature_edition_staff.services import EditionStaffService
 from splent_io.splent_feature_editions.models import Edition
 
@@ -265,3 +271,40 @@ def test_the_site_admin_opens_a_screen_the_enforcer_has_not_decided(test_client)
         request.view_args = {}
         login_user(db.session.get(User, ids["admin"]))
         assert _enforcer(app)() is None
+
+
+def test_every_served_admin_screen_is_decided_once(test_app):
+    """Each screen under ADMIN_PREFIXES is either opened to the staff of an
+    edition, with its check, or kept for the site administrator, and nothing
+    is listed that is no longer served."""
+    served = {
+        rule.endpoint
+        for rule in test_app.url_map.iter_rules()
+        if rule.endpoint.startswith(ADMIN_PREFIXES)
+    }
+    staff = set(STAFF_ENDPOINTS)
+    both = sorted(staff & ADMIN_ONLY_ENDPOINTS)
+    assert not both, (
+        f"{', '.join(both)} in both STAFF_ENDPOINTS and ADMIN_ONLY_ENDPOINTS "
+        "of enforcer.py; keep each screen in one of them"
+    )
+    undecided = sorted(served - staff - ADMIN_ONLY_ENDPOINTS)
+    assert not undecided, (
+        f"{', '.join(undecided)} served but not decided; add it to "
+        "STAFF_ENDPOINTS in enforcer.py with the check the staff of an edition "
+        "need, or to ADMIN_ONLY_ENDPOINTS if only the site administrator opens it"
+    )
+    gone = sorted((staff | ADMIN_ONLY_ENDPOINTS) - served)
+    assert not gone, (
+        f"{', '.join(gone)} no longer served; remove it from STAFF_ENDPOINTS or "
+        "ADMIN_ONLY_ENDPOINTS in enforcer.py"
+    )
+    assert served == staff | ADMIN_ONLY_ENDPOINTS
+
+
+def test_the_staff_screens_cannot_be_changed_at_run_time():
+    """A screen added to the table while serving would be opened to the staff
+    of every edition with whatever check came with it."""
+    assert isinstance(STAFF_ENDPOINTS, MappingProxyType)
+    with pytest.raises(TypeError):
+        STAFF_ENDPOINTS["events.admin_later"] = lambda svc, args: True

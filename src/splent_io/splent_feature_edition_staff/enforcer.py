@@ -29,6 +29,8 @@ no edition role is refused the events/editions admin entirely.
 
 from __future__ import annotations
 
+from types import MappingProxyType
+
 from flask import abort, request
 from flask_login import current_user
 
@@ -105,26 +107,30 @@ def _on_the_edition(action):
 _manage_the_edition = _on_the_edition("manage_edition")
 
 # Every screen the staff of an edition may open, with the check the enforcer
-# runs before it. The access policy answers for exactly these endpoints.
-STAFF_ENDPOINTS = {
-    # Events admin
-    "events.admin_index": _any_edition_role,
-    "events.admin_new": _new_event,
-    "events.admin_edit": _on_the_event("edit_event"),
-    "events.admin_move": _on_the_event("edit_event"),
-    "events.admin_delete": _on_the_event("delete_event"),
-    # Editions admin
-    "editions.admin_index": _any_edition_role,
-    "editions.admin_edit": _manage_the_edition,
-    "editions.admin_adopt": _on_the_edition("adopt_events"),
-    "editions.admin_photos": _manage_the_edition,
-    "editions.admin_photos_attach": _manage_the_edition,
-    "editions.admin_photos_detach": _manage_the_edition,
-    "editions.admin_photos_reorder": _manage_the_edition,
-    "editions.admin_sponsors": _manage_the_edition,
-    "editions.admin_sponsors_attach": _manage_the_edition,
-    "editions.admin_sponsors_detach": _manage_the_edition,
-}
+# runs before it. The access policy answers for exactly these endpoints. Read
+# only, since a screen added here at run time would open it to every staff
+# member of every edition.
+STAFF_ENDPOINTS = MappingProxyType(
+    {
+        # Events admin
+        "events.admin_index": _any_edition_role,
+        "events.admin_new": _new_event,
+        "events.admin_edit": _on_the_event("edit_event"),
+        "events.admin_move": _on_the_event("edit_event"),
+        "events.admin_delete": _on_the_event("delete_event"),
+        # Editions admin
+        "editions.admin_index": _any_edition_role,
+        "editions.admin_edit": _manage_the_edition,
+        "editions.admin_adopt": _on_the_edition("adopt_events"),
+        "editions.admin_photos": _manage_the_edition,
+        "editions.admin_photos_attach": _manage_the_edition,
+        "editions.admin_photos_detach": _manage_the_edition,
+        "editions.admin_photos_reorder": _manage_the_edition,
+        "editions.admin_sponsors": _manage_the_edition,
+        "editions.admin_sponsors_attach": _manage_the_edition,
+        "editions.admin_sponsors_detach": _manage_the_edition,
+    }
+)
 
 
 def staff_of_some_edition(user, endpoint, view_args):
