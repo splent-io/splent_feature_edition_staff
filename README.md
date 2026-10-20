@@ -17,7 +17,7 @@ edition; their account keeps the plain role `user`. The site administrator
 
 | Role        | In the events and editions admin of their edition               |
 |-------------|----------------------------------------------------------------|
-| editor      | adds, edits, publishes and deletes any event, edits the edition, adopts its events and manages its staff |
+| editor      | adds, edits, publishes and deletes any event, edits the edition with its gallery, posters and sponsors, adopts its events and manages its staff |
 | author      | adds events, and edits, publishes and deletes the ones they wrote |
 | contributor | adds events and edits the ones they wrote, always as drafts      |
 
@@ -35,30 +35,47 @@ they edit; the Edition staff link in the sidebar is shown to exactly them.
 ## Access
 
 Two pieces decide who uses the events and editions admin, and neither of
-those features knows about them.
+those features knows about them. Both read the same list of screens,
+`STAFF_ENDPOINTS` in `enforcer.py`, which names every screen the staff of an
+edition may open and the check each one runs.
+
+The enforcer narrows them. A `before_request` hook runs ahead of the screens
+under `events.admin` and `editions.admin` and answers 403 when the account's
+role in the edition at hand does not allow the action, such as an author
+editing someone else's event, an editor opening another edition, or anyone
+but the site administrator creating an edition. The gallery, posters and
+sponsors screens of an edition ask for the same capability as editing the
+edition, `manage_edition`, so only its editor opens them. The enforcer
+refuses every account that is neither the site administrator nor on the
+staff of some edition, a panel account with the `staff` role included, and
+it refuses by default: a screen that is not in `STAFF_ENDPOINTS`, such as one
+a later version of events or editions adds, stays closed to the staff of an
+edition until it is added there with its check.
 
 The access policy lets the staff in. The screens of events and editions ask
 for a panel role (`admin` or `staff`), which the staff of an edition do not
 have. In `init_feature` this feature registers `staff_of_some_edition` with
 the framework's `register_access_policy`, for the endpoints under
-`events.admin` and under `editions.admin`. It answers True for an account
-that holds a role in some edition, so the screens and their sidebar links
-let it in, and None for every other account, so the roles decide for them
-as they would without this feature.
+`events.admin` and under `editions.admin`. It passes for the site
+administrator before reading anything, so the roles let them in even when
+the staff table cannot be read. On the screens in `STAFF_ENDPOINTS` it
+answers True for an account that holds a role in some edition and False for
+one that holds none, so a panel account with the `staff` role and no edition
+gets 403 and does not see the Events and Editions links, which the enforcer
+would answer with 403 anyway. On every other screen it passes, and the roles
+decide.
 
-The enforcer narrows them. A `before_request` hook runs ahead of those
-screens and answers 403 when the account's role in the edition at hand does
-not allow the action, such as an author editing someone else's event, an
-editor opening another edition, or anyone but the site administrator
-creating an edition. It refuses every account that is neither the site
-administrator nor on the staff of some edition, a panel account with the
-`staff` role included. The gallery, posters and sponsors screens of an
-edition are open to anyone on the staff of some edition.
+| Account                      | Events and editions admin | Events and Editions links |
+|------------------------------|---------------------------|---------------------------|
+| site administrator           | every screen              | shown                     |
+| editor, author, contributor of an edition | what the role table allows in that edition | shown |
+| `staff` role, no edition     | 403                       | hidden                    |
+| any other account            | 403                       | hidden                    |
 
 Every other panel screen still asks for its own role, so the staff of an
 edition reach the events and editions admin and nothing else. With versions
 of events and editions that only ask for a login, the policy is never
-consulted and the enforcer alone narrows those screens as it always did.
+consulted and the enforcer alone narrows those screens.
 
 ## Use it in a product
 

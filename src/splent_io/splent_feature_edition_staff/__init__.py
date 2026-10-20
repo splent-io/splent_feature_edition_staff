@@ -25,7 +25,8 @@ def init_feature(app):
     # The enforcer narrows the events and editions admin per edition, before
     # the view runs. Those screens also ask for a panel role, which the staff
     # of an edition do not have (their account role is plain "user"), so the
-    # policy lets them past that gate. See enforcer.py for how the two fit.
+    # policy lets them past that gate on the screens the enforcer decides for
+    # them. See enforcer.py for how the two fit.
     install(app)
     for prefix in ADMIN_PREFIXES:
         register_access_policy(prefix, staff_of_some_edition)
