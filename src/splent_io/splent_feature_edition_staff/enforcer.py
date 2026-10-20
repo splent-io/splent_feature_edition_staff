@@ -1,10 +1,21 @@
 """Edition-scoped access control for the events and editions admin.
 
-Installed as a ``before_request`` hook, so the events and editions features
-need no change: this reads the request's endpoint and arguments, works out
-which edition and object are in scope, and aborts with 403 when the current
-user's role does not allow the action. When this feature is not installed,
-nothing runs and those admins behave as before (any logged-in user).
+Two pieces work together, and neither events nor editions knows about them.
+
+The enforcer is a ``before_request`` hook: it reads the request's endpoint and
+arguments, works out which edition and object are in scope, and aborts with
+403 when the current user's role in that edition does not allow the action.
+It runs before the view, so it narrows whatever the view's own gate allows.
+
+The access policy (``staff_of_some_edition``) answers for the view's own gate.
+The events and editions admin ask for a panel role, and the staff of an
+edition have the plain account role "user", so without the policy those
+screens would refuse them before the enforcer's per-edition rules mattered.
+The policy lets in an account that holds a role in some edition and leaves
+everyone else to the roles; the enforcer has already refused what that
+account may not do in the edition at hand. Versions of events and editions
+that only ask for a login never consult the policy, and the enforcer alone
+keeps them narrowed as before.
 
 The site administrator (User.role == 'admin') passes every check. A user with
 no edition role is refused the events/editions admin entirely.
@@ -16,6 +27,10 @@ from flask import abort, request
 from flask_login import current_user
 
 from splent_framework.services.service_locator import service_proxy
+
+# The admin screens of events and editions, as endpoint prefixes. The enforcer
+# narrows these and the access policy is registered for each of them.
+ADMIN_PREFIXES = ("events.admin", "editions.admin")
 
 # Creating, deleting or flagging an edition as current is site-level: only the
 # administrator does it. Editors manage the editions they already run.
@@ -39,13 +54,22 @@ def _event(event_id):
         return None
 
 
+def staff_of_some_edition(user, endpoint, view_args):
+    """Access policy for the events and editions admin.
+
+    True for an account that holds a role in some edition, so its plain
+    account role does not keep it out; None for everyone else, so the site
+    administrator and the panel roles are decided by the roles as before.
+    What the account may do in each edition is the enforcer's business.
+    """
+    return True if _svc().editions_for(user) else None
+
+
 def install(app):
     @app.before_request
     def _enforce_edition_scope():
         endpoint = request.endpoint or ""
-        if not (
-            endpoint.startswith("events.admin") or endpoint.startswith("editions.admin")
-        ):
+        if not endpoint.startswith(ADMIN_PREFIXES):
             return None
         if not current_user.is_authenticated:
             return None  # let @login_required send them to the login page
