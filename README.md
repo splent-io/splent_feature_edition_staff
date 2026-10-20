@@ -17,14 +17,22 @@ edition; their account keeps the plain role `user`. The site administrator
 
 | Role        | In the events and editions admin of their edition               |
 |-------------|----------------------------------------------------------------|
-| editor      | adds, edits, publishes and deletes any event, edits the edition with its gallery, posters and sponsors, adopts its events and manages its staff |
-| author      | adds events, and edits, publishes and deletes the ones they wrote |
-| contributor | adds events and edits the ones they wrote, always as drafts      |
+| editor      | adds, edits, publishes and deletes any event, moves one to another edition they hold a role in, edits the edition with its gallery, posters and sponsors, adopts its events and manages its staff |
+| author      | adds events, edits, publishes and deletes the ones they wrote, and moves them to another edition they hold a role in |
+| contributor | adds events and edits the ones they wrote, always as drafts, and moves them to another edition they hold a role in |
 
-Creating, deleting or flagging an edition as the current one stays with the
-site administrator. The feature refines `splent_feature_events` with the
-author of each event (`Event.created_by`), stamped when the event is
-created.
+Moving an event asks for what adding one in the destination asks for, so
+nobody but the site administrator moves an event into an edition they hold
+no role in. Taking an event out of every edition, and creating, deleting or
+flagging an edition as the current one, stay with the site administrator.
+Whoever saves an event into an edition they are a contributor of saves it as
+a draft, also when they move it there.
+
+The feature refines `splent_feature_events` with the author of each event
+(`Event.created_by`), stamped with the account that adds it. The events
+admin saves every column its form sends, so a save whose form names anyone
+but the event's author, or for a new event anyone but the account adding it,
+gets 403 and changes nothing. Only the site administrator names the author.
 
 The staff are managed at `/admin/staff`, which lists the editions the
 account may manage, and at `/admin/editions/<id>/staff`, where an email is
@@ -44,17 +52,17 @@ edition may open and the check each one runs.
 The enforcer narrows them. A `before_request` hook runs ahead of the screens
 under `events.admin` and `editions.admin` and answers 403 when the account's
 role in the edition at hand does not allow the action, such as an author
-editing someone else's event, an editor opening another edition, or anyone
-but the site administrator creating an edition. A deactivated account whose
-session is still live gets 403 there, the site administrator's included. The
-gallery, posters and sponsors screens of an edition ask for the same
-capability as editing the edition, `manage_edition`, so only its editor
-opens them. The enforcer refuses every account that is neither the site
-administrator nor on the staff of some edition, a panel account with the
-`staff` role included, and it refuses by default: a screen that is not in
-`STAFF_ENDPOINTS`, such as one a later version of events or editions adds,
-stays closed to the staff of an edition until it is added there with its
-check.
+editing someone else's event, an editor opening another edition, anyone but
+the site administrator creating an edition, or an author saving their event
+into an edition they hold no role in. A deactivated account whose session is
+still live gets 403 there, the site administrator's included. The gallery,
+posters and sponsors screens of an edition ask for the same capability as
+editing the edition, `manage_edition`, so only its editor opens them. The
+enforcer refuses every account that is neither the site administrator nor on
+the staff of some edition, a panel account with the `staff` role included,
+and it refuses by default: a screen that is not in `STAFF_ENDPOINTS`, such
+as one a later version of events or editions adds, stays closed to the staff
+of an edition until it is added there with its check.
 
 The access policy lets the staff in. The screens of events and editions ask
 for a panel role (`admin` or `staff`), which the staff of an edition do not

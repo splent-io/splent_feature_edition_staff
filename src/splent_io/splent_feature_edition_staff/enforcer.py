@@ -27,6 +27,16 @@ The enforcer also refuses a deactivated account whose session is still live,
 the site administrator's included, as role_required does, so a version of
 events or editions that only asks for a login is covered too.
 
+The events admin saves every column its form sends, the event's edition and
+its author included. Moving an event to another edition asks for what adding
+one there asks for, and taking it out of every edition is site-level, as
+adding one outside any edition is. Naming the author is site-level too, so a
+form that names anyone but the event's author, or for a new event anyone but
+the account adding it, is refused. That is decided here and not at flush time
+in signals.py, because a flush cannot tell the form from code that names an
+author on purpose, and a refusal leaves the whole save undone, as a refused
+move does.
+
 The site administrator (User.role == 'admin') passes every check. A user with
 no edition role is refused the events/editions admin entirely.
 """
@@ -79,13 +89,54 @@ def _any_edition_role(svc, args):
     return True
 
 
+def _may_add_events_to(svc, edition_id):
+    """Whether the current user may put an event in *edition_id*, the form's
+    value. An event outside any edition is site-level, so an empty value is
+    refused, and only the site administrator, who never gets here, sends it."""
+    if not edition_id:
+        return False
+    return svc.can(current_user, "create_event", edition_id)
+
+
+def _form_keeps_the_author(*allowed):
+    """Whether the form leaves the author alone, sending no created_by or one
+    of *allowed*. Only the site administrator, who never gets here, says who
+    wrote an event."""
+    if "created_by" not in request.form:
+        return True
+    return (request.form.get("created_by") or "").strip() in allowed
+
+
 def _new_event(svc, args):
     if request.method == "GET":
         return True  # the form lets them choose one of their editions
-    edition_id = (request.form.get("edition_id") or "").strip()
-    if not edition_id:  # an event outside any edition is site-level
+    # An empty one leaves it to signals.py, which stamps the account adding it.
+    if not _form_keeps_the_author("", str(current_user.id)):
         return False
-    return svc.can(current_user, "create_event", edition_id)
+    return _may_add_events_to(svc, (request.form.get("edition_id") or "").strip())
+
+
+def _edit_event(svc, args):
+    """Editing asks for edit_event on the event's current edition. A save
+    keeps the event's author. When the form also moves the event, the
+    destination asks for what adding an event there asks for, so nobody
+    moves an event into an edition they do not work on, or out of every
+    edition."""
+    event = _event(args.get("event_id"))
+    if event is None:
+        return True  # let the view 404
+    if not svc.can(current_user, "edit_event", event.edition_id, obj=event):
+        return False
+    if request.method != "POST":
+        return True
+    if not _form_keeps_the_author(str(event.created_by or "")):
+        return False
+    if "edition_id" not in request.form:
+        return True  # the event stays where it is
+    destination = (request.form.get("edition_id") or "").strip()
+    if destination == str(event.edition_id or ""):
+        return True
+    return _may_add_events_to(svc, destination)
 
 
 def _on_the_event(action):
@@ -119,7 +170,7 @@ STAFF_ENDPOINTS = MappingProxyType(
         # Events admin
         "events.admin_index": _any_edition_role,
         "events.admin_new": _new_event,
-        "events.admin_edit": _on_the_event("edit_event"),
+        "events.admin_edit": _edit_event,
         "events.admin_move": _on_the_event("edit_event"),
         "events.admin_delete": _on_the_event("delete_event"),
         # Editions admin
