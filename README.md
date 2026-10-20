@@ -31,6 +31,8 @@ account may manage, and at `/admin/editions/<id>/staff`, where an email is
 given a role in that edition (the account is created when it does not
 exist). The site administrator manages every edition and an editor the ones
 they edit; the Edition staff link in the sidebar is shown to exactly them.
+Both need an active account, so a deactivated one whose session is still
+live gets 403 on these screens and no link.
 
 ## Access
 

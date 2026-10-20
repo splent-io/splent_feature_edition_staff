@@ -31,6 +31,9 @@ def _users_by_id(ids):
 
 
 def _require_admin_or_editor(edition_id):
+    # A deactivated account with a live session manages no staff.
+    if not staff_service.is_active_account(current_user):
+        abort(403)
     if not (
         staff_service.is_admin(current_user)
         or staff_service.can(current_user, "manage_staff", edition_id)
@@ -42,7 +45,9 @@ def _require_admin_or_editor(edition_id):
 @login_required
 def admin_index():
     """Editions with their staff. The administrator sees every edition; an
-    editor sees the ones they run."""
+    editor sees the ones they run. Both need an active account."""
+    if not staff_service.is_active_account(current_user):
+        abort(403)
     editions = _editions()
     if not staff_service.is_admin(current_user):
         mine = set(staff_service.editor_editions(current_user))

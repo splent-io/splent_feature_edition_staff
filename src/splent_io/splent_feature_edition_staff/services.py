@@ -29,6 +29,18 @@ class EditionStaffService(BaseService):
             and getattr(user, "role", "") == "admin"
         )
 
+    @staticmethod
+    def is_active_account(user) -> bool:
+        """Whether *user* is signed in and its account is active, read as the
+        framework's has_role reads it: an account without an ``active`` flag
+        counts as inactive. A deactivated account whose session is still live
+        must not manage staff."""
+        return bool(
+            user
+            and getattr(user, "is_authenticated", False)
+            and getattr(user, "active", False)
+        )
+
     def role_of(self, user, edition_id) -> str | None:
         if (
             user is None
@@ -61,8 +73,10 @@ class EditionStaffService(BaseService):
         ]
 
     def manages_staff_anywhere(self, user) -> bool:
-        """Whether the staff manager should be offered at all: administrators
-        and anyone who is an editor of some edition."""
+        """Whether the staff manager should be offered at all: active
+        administrators and active editors of some edition."""
+        if not self.is_active_account(user):
+            return False
         return self.is_admin(user) or bool(self.editor_editions(user))
 
     # ── Capabilities ────────────────────────────────────────────────────

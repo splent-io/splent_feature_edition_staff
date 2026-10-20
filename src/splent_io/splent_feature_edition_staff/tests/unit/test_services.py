@@ -71,3 +71,13 @@ def test_stranger_can_do_nothing():
     svc = _svc({})
     assert svc.can(_user(), "create_event", 10) is False
     assert svc.can(_user(), "view_admin", 10) is False
+
+
+def test_only_a_signed_in_account_with_the_active_flag_is_active():
+    active = EditionStaffService.is_active_account
+    assert active(SimpleNamespace(is_authenticated=True, active=True)) is True
+    assert active(SimpleNamespace(is_authenticated=True, active=False)) is False
+    # Read as has_role reads it: no flag at all counts as inactive.
+    assert active(SimpleNamespace(is_authenticated=True)) is False
+    assert active(SimpleNamespace(is_authenticated=False, active=True)) is False
+    assert active(None) is False
