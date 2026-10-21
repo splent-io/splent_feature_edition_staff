@@ -47,6 +47,17 @@ SAVES = [
         False,
     ),
     (
+        # Saving a flagged edition clears every other flag, so with two
+        # flagged a rename of the one stored first, which current() does
+        # not return, makes it the current edition.
+        "renaming a flagged edition under a second flag",
+        dict(year=2088, is_current=True),
+        dict(is_current=True),
+        {"name": "Edition A renamed"},
+        403,
+        True,
+    ),
+    (
         "unpublishing under another flag",
         dict(year=2090),
         dict(is_current=True),
@@ -192,6 +203,7 @@ def _state(app, ids):
         current = EditionsService().current()
         names = {ids["A"]: "A", ids["B"]: "B"}
         return {
+            "name": edition.name,
             "published": edition.published,
             "starts_on": edition.starts_on,
             "number": edition.number,
@@ -203,7 +215,7 @@ def _state(app, ids):
 def _form(state, change):
     """What the edit form sends for edition A as stored, with *change*."""
     values = {**state, **change}
-    form = {"name": "Edition A", "ends_on": ""}
+    form = {"name": values["name"], "ends_on": ""}
     if values["starts_on"]:
         form["starts_on"] = values["starts_on"].isoformat()
     if values["number"] is not None:
