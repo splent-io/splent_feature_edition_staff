@@ -43,7 +43,24 @@ form offers no move that the save refuses. This feature answers the
 The edit form of an edition sends its current edition flag, so a save by
 anyone but the site administrator whose flag differs from the edition's own
 gets 403 and changes nothing, and the form shows them the flag without
-letting them change it.
+letting them change it. The form carries the flag as it was when it was
+drawn, so a stale form, drawn before the site administrator moved the flag,
+is refused the same way and cannot put the flag back.
+
+The site also shows another edition as current when the flagged one is
+unpublished, or, while no published edition is flagged, when the published
+edition that starts last changes. So the editor of an edition may not unpublish the flagged
+edition, and a save that changes whether the edition is published, its
+start date or its number gets 403 when it would change the edition
+`splent_feature_editions` calls current. The enforcer asks that feature
+what the current edition would be after the save, which it works out
+without saving anything. The form shows the editor the Published box
+locked where it decides the current edition, and says why.
+
+The editions list does not offer the staff of an edition the buttons that
+add an edition, set the current one or delete one, nor the events admin
+its "+ New edition" button, since the access policy refuses those screens
+to them.
 
 The feature refines `splent_feature_events` with the author of each event
 (`Event.created_by`), stamped with the account that adds it. The events
@@ -116,6 +133,13 @@ consulted and the enforcer alone narrows those screens.
 splent feature:add splent_feature_edition_staff
 ```
 
+It needs `splent_feature_editions` 0.2.0 or later, the first version that
+sends `event-edition-choices` and has `EditionsService.current_if_saved`
+and `edition_form_data`, which the selector and the enforcer use. The
+contract's `requires.features` names a feature without a version, so the
+floor is stated here. `splent_feature_editions` does not depend on this
+feature.
+
 ## Develop
 
 ```bash
@@ -132,3 +156,5 @@ splent feature:release splent_feature_edition_staff
 
 The first command rehearses the release and changes nothing. The second
 publishes it to the git forge and to PyPI, and a PyPI version is permanent.
+When both features change, release `splent_feature_editions` first, so the
+version this feature needs exists when this one is pinned.
