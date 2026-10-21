@@ -19,9 +19,12 @@ screens would refuse them before the enforcer's per-edition rules mattered.
 For the screens in STAFF_ENDPOINTS it lets in an account that holds a role in
 some edition and refuses one that holds none, so a panel account with the
 "staff" role but no edition does not see a link the enforcer would answer
-with 403. For every other screen, and for the site administrator, it passes
-and the roles decide. Versions of events and editions that only ask for a
-login never consult the policy, and the enforcer alone keeps them narrowed.
+with 403. Every other screen under ADMIN_PREFIXES it refuses to all but the
+site administrator, as the enforcer does, so a control that asks for one of
+them, such as the current edition flag of the editions form, is offered to
+the site administrator only. For the site administrator it passes and the
+roles decide. Versions of events and editions that only ask for a login
+never consult the policy, and the enforcer alone keeps them narrowed.
 
 The enforcer also refuses a deactivated account whose session is still live,
 the site administrator's included, as role_required does, so a version of
@@ -36,6 +39,11 @@ the account adding it, is refused. That is decided here and not at flush time
 in signals.py, because a flush cannot tell the form from code that names an
 author on purpose, and a refusal leaves the whole save undone, as a refused
 move does.
+
+The editions admin saves the current edition flag its form sends. Saying
+which edition is current is site-level, as admin_set_current is, so a save
+whose flag differs from the edition's own is refused to all but the site
+administrator.
 
 An edition id that is not all digits, from the form or the URL, is refused
 like one the account holds no role in.
@@ -59,7 +67,9 @@ ADMIN_PREFIXES = ("events.admin", "editions.admin")
 
 # Creating, deleting or flagging an edition as current is site-level: only the
 # administrator does it. Editors manage the editions they already run. These
-# are left out of STAFF_ENDPOINTS on purpose, so the enforcer refuses them.
+# are left out of STAFF_ENDPOINTS on purpose, so the enforcer and the access
+# policy refuse them. The current edition flag of the edit form is checked by
+# _edit_edition.
 ADMIN_ONLY_ENDPOINTS = frozenset(
     {
         "editions.admin_new",
@@ -80,6 +90,12 @@ def _event(event_id):
         return Event.query.get(int(event_id))
     except Exception:
         return None
+
+
+def _edition(edition_id):
+    from splent_io.splent_feature_editions.models import Edition
+
+    return Edition.query.get(edition_id) if edition_id is not None else None
 
 
 def _as_id(value):
@@ -177,6 +193,21 @@ def _on_the_edition(action):
 # capability: manage_edition, which only the editor of that edition has.
 _manage_the_edition = _on_the_edition("manage_edition")
 
+
+def _edit_edition(svc, args):
+    """Editing an edition asks for manage_edition on it. A save keeps the
+    current edition flag as it is, since saying which edition is current is
+    site-level, as admin_set_current is."""
+    if not _manage_the_edition(svc, args):
+        return False
+    if request.method != "POST":
+        return True
+    edition = _edition(_as_id(args.get("edition_id")))
+    if edition is None:
+        return True  # let the view 404
+    return bool(request.form.get("is_current")) == bool(edition.is_current)
+
+
 # Every screen the staff of an edition may open, with the check the enforcer
 # runs before it. The access policy answers for exactly these endpoints. Read
 # only, since a screen added here at run time would open it to every staff
@@ -191,7 +222,7 @@ STAFF_ENDPOINTS = MappingProxyType(
         "events.admin_delete": _on_the_event("delete_event"),
         # Editions admin
         "editions.admin_index": _any_edition_role,
-        "editions.admin_edit": _manage_the_edition,
+        "editions.admin_edit": _edit_edition,
         "editions.admin_adopt": _on_the_edition("adopt_events"),
         "editions.admin_photos": _manage_the_edition,
         "editions.admin_photos_attach": _manage_the_edition,
@@ -210,15 +241,16 @@ def staff_of_some_edition(user, endpoint, view_args):
     None for the site administrator, before any query, so the roles let them
     in even when the staff table cannot be read. For the screens in
     STAFF_ENDPOINTS, True for an account that holds a role in some edition
-    and False for one that holds none. None for every other screen, so the
-    roles decide there. What the account may do in each edition is the
-    enforcer's business.
+    and False for one that holds none. False for every other screen, which
+    the enforcer keeps for the site administrator, so has_role answers as
+    the enforcer will for a link or a control that asks for one of them.
+    What the account may do in each edition is the enforcer's business.
     """
     svc = _svc()
     if svc.is_admin(user):
         return None
     if endpoint not in STAFF_ENDPOINTS:
-        return None
+        return False
     return bool(svc.editions_for(user))
 
 

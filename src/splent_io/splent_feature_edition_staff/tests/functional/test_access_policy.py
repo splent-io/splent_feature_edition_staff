@@ -5,9 +5,10 @@ Those screens ask for a panel role, and the staff of an edition have the
 plain account role "user". The access policy this feature registers lets them
 past that gate on the screens the enforcer decides for them, and refuses
 there a panel account that holds no edition role, which the enforcer would
-refuse anyway. The enforcer narrows the staff to their own edition and
-refuses every screen it has not decided, and every other panel screen keeps
-refusing them.
+refuse anyway. Every other screen under the same prefixes it refuses to all
+but the site administrator, as the enforcer does. The enforcer narrows the
+staff to their own edition and refuses every screen it has not decided, and
+every other panel screen keeps refusing them.
 """
 
 from datetime import date
@@ -192,12 +193,19 @@ def test_the_policy_answers_for_the_screens_the_enforcer_decides(test_client, en
 
 
 @pytest.mark.parametrize("endpoint", UNDECIDED)
-def test_the_policy_passes_on_every_other_screen(test_client, endpoint):
+def test_the_policy_keeps_every_other_screen_for_the_site_admin(test_client, endpoint):
+    """As the enforcer does, so has_role answers False for a link or a
+    control that asks for one of them."""
     ids = _setup(test_client.application)
     with test_client.application.test_request_context():
-        for key in ("editor", "stranger", "staff", "admin"):
+        for key, expected in (
+            ("editor", False),
+            ("stranger", False),
+            ("staff", False),
+            ("admin", None),
+        ):
             user = db.session.get(User, ids[key])
-            assert staff_of_some_edition(user, endpoint, {}) is None, key
+            assert staff_of_some_edition(user, endpoint, {}) is expected, key
 
 
 def test_the_policy_reads_nothing_for_the_site_admin(test_client, monkeypatch):

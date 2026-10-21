@@ -26,7 +26,10 @@ nobody but the site administrator moves an event into an edition they hold
 no role in. Taking an event out of every edition, and creating, deleting or
 flagging an edition as the current one, stay with the site administrator.
 Whoever saves an event into an edition they are a contributor of saves it as
-a draft, also when they move it there.
+a draft, also when they move it there. The edit form of an edition sends its
+current edition flag, so a save by anyone but the site administrator whose
+flag differs from the edition's own gets 403 and changes nothing, and the
+form shows them the flag without letting them change it.
 
 The feature refines `splent_feature_events` with the author of each event
 (`Event.created_by`), stamped with the account that adds it. The events
@@ -74,8 +77,11 @@ the staff table cannot be read. On the screens in `STAFF_ENDPOINTS` it
 answers True for an account that holds a role in some edition and False for
 one that holds none, so a panel account with the `staff` role and no edition
 gets 403 and does not see the Events and Editions links, which the enforcer
-would answer with 403 anyway. On every other screen it passes, and the roles
-decide.
+would answer with 403 anyway. Every other screen under those prefixes is one
+the enforcer keeps for the site administrator, and there the policy refuses
+everyone else, so a link or a control that asks for one of them, such as the
+current edition flag of the editions form, is shown to the site
+administrator only.
 
 | Account                      | Events and editions admin | Events and Editions links |
 |------------------------------|---------------------------|---------------------------|

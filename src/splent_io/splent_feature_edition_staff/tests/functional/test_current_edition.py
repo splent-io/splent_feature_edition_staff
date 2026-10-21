@@ -1,0 +1,186 @@
+"""Only the site administrator says which edition is current.
+
+The edit form of an edition sends its current edition flag, and the editions
+admin saves it, clearing the flag of every other edition. The editor of an
+edition opens that form, so the enforcer refuses a save whose flag differs
+from the edition's own to all but the site administrator, and the form shows
+anyone else the flag without letting them change it. Over HTTP, so the
+screen's own gate, this feature's access policy and the enforcer all answer,
+as they do for a visitor.
+"""
+
+from datetime import date
+from html.parser import HTMLParser
+
+import pytest
+
+from splent_framework.db import db
+from splent_io.splent_feature_auth.models import User
+from splent_io.splent_feature_edition_staff.services import EditionStaffService
+from splent_io.splent_feature_editions.models import Edition
+
+# Who saves edition A, whether A is current before the save, whether the
+# form sends the flag, what they get back and whether A is current after.
+SAVES = [
+    ("editor", False, False, 302, False),
+    ("editor", True, True, 302, True),
+    ("editor", False, True, 403, False),
+    ("editor", True, False, 403, True),
+    ("staff", False, True, 403, False),
+    ("staff", True, False, 403, True),
+    ("admin", False, True, 302, True),
+    ("admin", True, False, 302, False),
+]
+
+
+def _setup(app, a_is_current):
+    """Editions A and B, the one flagged current as asked, an editor of A
+    whose account role is "user", an editor of A whose account role is
+    "staff", and the site administrator."""
+    with app.app_context():
+        ids = {}
+        for key, year in (("A", 2088), ("B", 2089)):
+            edition = Edition(
+                name=f"Edition {key}",
+                slug=f"current-edition-{key.lower()}",
+                starts_on=date(year, 11, 1),
+                ends_on=date(year, 11, 3),
+                is_current=(key == "A") is a_is_current,
+                published=True,
+            )
+            db.session.add(edition)
+            db.session.commit()
+            ids[key] = edition.id
+        for key, role in (("editor", "user"), ("staff", "staff"), ("admin", "admin")):
+            user = User(
+                email=f"{key}-current@test.local",
+                password="secret123",
+                active=True,
+                role=role,
+            )
+            db.session.add(user)
+            db.session.commit()
+            ids[key] = user.id
+            if key != "admin":
+                EditionStaffService().assign(user.id, ids["A"], "editor")
+        return ids
+
+
+def _save_id(who, was_current, sends, expected, is_current):
+    if was_current == sends:
+        return f"{who} keeps the flag"
+    return f"{who} {'unflags' if was_current else 'flags'} the edition"
+
+
+def _as(client, user_id):
+    with client.session_transaction() as session:
+        session["_user_id"] = str(user_id)
+        session["_fresh"] = True
+    return client
+
+
+def _edition(app, edition_id):
+    with app.app_context():
+        edition = db.session.get(Edition, edition_id)
+        return {"name": edition.name, "is_current": edition.is_current}
+
+
+class _EditionForm(HTMLParser):
+    """What a browser sends for the edit form of an edition, and the current
+    edition checkbox as it is drawn."""
+
+    def __init__(self):
+        super().__init__()
+        self.inside = False
+        self.fields = {}
+        self.checkbox = None
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if tag == "form" and "card" in (attrs.get("class") or "").split():
+            self.inside = True
+        if not self.inside or tag != "input":
+            return
+        if attrs.get("id") == "is_current":
+            self.checkbox = attrs
+        name = attrs.get("name")
+        if not name or "disabled" in attrs:
+            return
+        if attrs.get("type") == "checkbox" and "checked" not in attrs:
+            return
+        self.fields[name] = attrs.get("value") or "on"
+
+    def handle_endtag(self, tag):
+        if tag == "form":
+            self.inside = False
+
+
+def _form(client, edition_id):
+    response = client.get(f"/admin/editions/{edition_id}/edit")
+    assert response.status_code == 200
+    form = _EditionForm()
+    form.feed(response.get_data(as_text=True))
+    assert form.checkbox is not None, "the form draws no current edition flag"
+    return form
+
+
+@pytest.mark.parametrize(
+    "who, was_current, sends, expected, is_current",
+    SAVES,
+    ids=[_save_id(*save) for save in SAVES],
+)
+def test_only_the_site_admin_changes_the_current_edition(
+    test_client, who, was_current, sends, expected, is_current
+):
+    app = test_client.application
+    ids = _setup(app, was_current)
+    form = {"name": "Renamed by its staff"}
+    if sends:
+        form["is_current"] = "on"
+    response = _as(test_client, ids[who]).post(
+        f"/admin/editions/{ids['A']}/edit", data=form
+    )
+    assert response.status_code == expected
+    edition = _edition(app, ids["A"])
+    assert edition["is_current"] is is_current
+    if expected == 403:
+        # Nothing of the form was applied on the way to the 403.
+        assert edition["name"] == "Edition A"
+        assert _edition(app, ids["B"])["is_current"] is not was_current
+    else:
+        assert edition["name"] == "Renamed by its staff"
+
+
+@pytest.mark.parametrize("who", ["editor", "staff"])
+@pytest.mark.parametrize("a_is_current", [True, False])
+def test_the_staff_of_an_edition_see_the_flag_but_cannot_change_it(
+    test_client, who, a_is_current
+):
+    ids = _setup(test_client.application, a_is_current)
+    form = _form(_as(test_client, ids[who]), ids["A"])
+    assert "disabled" in form.checkbox
+    assert ("checked" in form.checkbox) is a_is_current
+
+
+@pytest.mark.parametrize("a_is_current", [True, False])
+def test_the_site_admin_changes_the_flag(test_client, a_is_current):
+    ids = _setup(test_client.application, a_is_current)
+    form = _form(_as(test_client, ids["admin"]), ids["A"])
+    assert "disabled" not in form.checkbox
+    assert form.checkbox.get("name") == "is_current"
+
+
+@pytest.mark.parametrize("a_is_current", [True, False])
+def test_the_editor_saves_the_form_as_drawn(test_client, a_is_current):
+    """The flag is shown but not sent, and the hidden field keeps it."""
+    app = test_client.application
+    ids = _setup(app, a_is_current)
+    client = _as(test_client, ids["editor"])
+    fields = _form(client, ids["A"]).fields
+    fields["name"] = "Renamed by its editor"
+    response = client.post(f"/admin/editions/{ids['A']}/edit", data=fields)
+    assert response.status_code == 302
+    assert _edition(app, ids["A"]) == {
+        "name": "Renamed by its editor",
+        "is_current": a_is_current,
+    }
