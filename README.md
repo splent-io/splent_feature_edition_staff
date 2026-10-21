@@ -17,16 +17,23 @@ edition; their account keeps the plain role `user`. The site administrator
 
 | Role        | In the events and editions admin of their edition               |
 |-------------|----------------------------------------------------------------|
-| editor      | adds, edits, publishes and deletes any event, moves one to another edition they hold a role in, edits the edition with its gallery, posters and sponsors, adopts its events and manages its staff |
+| editor      | adds, edits, publishes and deletes any event, moves one to another edition they hold a role in, edits the edition with its gallery, posters and sponsors, adopts the site-level events dated within it and manages its staff |
 | author      | adds events, edits, publishes and deletes the ones they wrote, and moves them to another edition they hold a role in |
 | contributor | adds events and edits the ones they wrote, always as drafts, and moves them to another edition they hold a role in |
 
 Moving an event asks for what adding one in the destination asks for, so
 nobody but the site administrator moves an event into an edition they hold
-no role in. Taking an event out of every edition, and creating, deleting or
-flagging an edition as the current one, stay with the site administrator.
-Whoever saves an event into an edition they are a contributor of saves it as
-a draft, also when they move it there.
+no role in. Taking events out of the site level, where an event with no
+edition sits, or into it belongs to the site administrator, as do creating,
+deleting and flagging an edition as the current one. Whoever saves an event
+into an edition they are a contributor of saves it as a draft, also when
+they move it there.
+
+Adopting events is the one exception, and it is deliberate. On the editions
+screen the editor of an edition may adopt the events with no edition dated
+within it, which attaches every one of them to the edition. From then on
+they are the edition's events, and its staff manage them like any other.
+That is how an editor brings site-level events into their edition.
 
 The edition selector of the events form offers each account the editions it
 may add events to, and "No edition" to the site administrator only, so the

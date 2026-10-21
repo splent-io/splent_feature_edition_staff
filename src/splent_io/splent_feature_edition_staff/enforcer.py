@@ -248,6 +248,9 @@ STAFF_ENDPOINTS = MappingProxyType(
         # Editions admin
         "editions.admin_index": _any_edition_role,
         "editions.admin_edit": _edit_edition,
+        # The one way the staff of an edition take events out of the site
+        # level, on purpose. The editor attaches the events with no edition
+        # dated within it, and they are the edition's from then on.
         "editions.admin_adopt": _on_the_edition("adopt_events"),
         "editions.admin_photos": _manage_the_edition,
         "editions.admin_photos_attach": _manage_the_edition,
