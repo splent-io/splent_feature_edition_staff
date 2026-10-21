@@ -19,7 +19,7 @@ edition; their account keeps the plain role `user`. The site administrator
 |-------------|----------------------------------------------------------------|
 | editor      | adds, edits, publishes and deletes any event, moves one to another edition they hold a role in, edits the edition with its gallery, posters and sponsors, adopts the site-level events dated within it and manages its staff |
 | author      | adds events, edits, publishes and deletes the ones they wrote, and moves them to another edition they hold a role in |
-| contributor | adds events and edits the ones they wrote, always as drafts, and moves them to another edition they hold a role in |
+| contributor | adds events and edits the ones they wrote, as drafts while the event is in an edition they contribute to, and moves them to another edition they hold a role in |
 
 Moving an event asks for what adding one in the destination asks for, so
 nobody but the site administrator moves an event into an edition they hold
@@ -102,7 +102,7 @@ administrator only.
 | site administrator           | every screen              | shown                     |
 | editor, author, contributor of an edition | what the role table allows in that edition | shown |
 | `staff` role, no edition     | 403                       | hidden                    |
-| deactivated account          | 403                       | hidden                    |
+| deactivated account          | 403, or sent to log in when its session has ended | hidden |
 | any other account            | 403                       | hidden                    |
 
 Every other panel screen still asks for its own role, so the staff of an

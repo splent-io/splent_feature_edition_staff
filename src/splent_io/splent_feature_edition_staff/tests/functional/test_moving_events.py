@@ -1,17 +1,19 @@
 """Moving an event to another edition, and who wrote it.
 
 The events admin applies every column its form sends, the event's edition and
-its author included, and the edition selector lists every edition and "No
-edition". The enforcer only asked for edit_event on the event's current
-edition, so an author or a contributor of one edition could move their event
-into another, or out of every edition, and anyone who edits an event could
-name someone else as its author.
+its author included. The edition selector offers each account the editions it
+may add events to, but a form may send any value. The enforcer only asked for
+edit_event on the event's current edition, so an author or a contributor of
+one edition could move their event into another, or out of every edition, and
+anyone who edits an event could name someone else as its author.
 
 Moving an event now asks for what adding one in the destination asks for,
 and only the site administrator takes an event out of every edition or names
-its author; anyone else who tries gets 403 and nothing of the form is saved. A contributor still saves their event as a draft, also
-when they move it to another edition they contribute to. Over HTTP, so the screen's own gate, this feature's access policy and the
-enforcer all answer, as they do for a visitor.
+its author; anyone else who tries gets 403 and nothing of the form is saved.
+A contributor still saves their event as a draft, also when they move it to
+another edition they contribute to. Over HTTP, so the screen's own gate, this
+feature's access policy and the enforcer all answer, as they do for a
+visitor.
 """
 
 from datetime import date
