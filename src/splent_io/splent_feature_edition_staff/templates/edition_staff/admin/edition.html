@@ -30,7 +30,9 @@
                         </form>
                     </td>
                     <td class="text-end">
-                        <form method="POST" action="{{ url_for('edition_staff.admin_revoke', edition_id=edition.id, user_id=row.user_id) }}" onsubmit="return confirm('{{ _('Remove this person from the edition?') }}')">
+                        {# The question goes into the script as JSON, inside single
+                            quotes, so a quote in a translation cannot end the string. #}
+                        <form method="POST" action="{{ url_for('edition_staff.admin_revoke', edition_id=edition.id, user_id=row.user_id) }}" onsubmit='return confirm({{ _("Remove this person from the edition?") | striptags | tojson }})'>
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                             <button class="btn btn-sm btn-outline-danger" type="submit">{{ _('Remove') }}</button>
                         </form>
