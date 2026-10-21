@@ -192,6 +192,55 @@ def test_the_policy_answers_for_the_screens_the_enforcer_decides(test_client, en
             assert staff_of_some_edition(user, endpoint, {}) is expected, key
 
 
+# The screens whose check reads nothing but the edition, and who of the
+# accounts of _setup opens each for edition A, which the editor edits.
+ONE_EDITION = [
+    "editions.admin_edit",
+    "editions.admin_adopt",
+    "editions.admin_photos",
+    "editions.admin_photos_attach",
+    "editions.admin_photos_detach",
+    "editions.admin_photos_reorder",
+    "editions.admin_sponsors",
+    "editions.admin_sponsors_attach",
+    "editions.admin_sponsors_detach",
+]
+
+
+@pytest.mark.parametrize("endpoint", ONE_EDITION)
+def test_the_policy_answers_for_the_edition_it_is_asked_about(test_client, endpoint):
+    """Asked with view_args that name an edition, as a button on the row of
+    that edition asks, the policy answers as the screen's check does for it,
+    so the editor of A opens the screen for A and not for B."""
+    ids = _setup(test_client.application)
+    with test_client.application.test_request_context():
+        for key, a, b in (
+            ("editor", True, False),
+            ("stranger", False, False),
+            ("staff", False, False),
+            ("admin", None, None),
+        ):
+            user = db.session.get(User, ids[key])
+            for edition, expected in (("A", a), ("B", b)):
+                view_args = {"edition_id": ids[edition]}
+                answer = staff_of_some_edition(user, endpoint, view_args)
+                assert answer is expected, (key, edition)
+
+
+@pytest.mark.parametrize("endpoint", sorted(set(DECIDED) - set(ONE_EDITION)))
+def test_the_policy_answers_for_some_edition_on_the_other_screens(
+    test_client, endpoint
+):
+    """A screen whose check reads more than the edition, an event or the
+    form, is left to the enforcer, so naming an edition changes nothing."""
+    ids = _setup(test_client.application)
+    with test_client.application.test_request_context():
+        user = db.session.get(User, ids["editor"])
+        for edition in ("A", "B"):
+            view_args = {"edition_id": ids[edition]}
+            assert staff_of_some_edition(user, endpoint, view_args) is True
+
+
 @pytest.mark.parametrize("endpoint", UNDECIDED)
 def test_the_policy_keeps_every_other_screen_for_the_site_admin(test_client, endpoint):
     """As the enforcer does, so has_role answers False for a link or a

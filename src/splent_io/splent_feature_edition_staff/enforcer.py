@@ -19,7 +19,10 @@ screens would refuse them before the enforcer's per-edition rules mattered.
 For the screens in STAFF_ENDPOINTS it lets in an account that holds a role in
 some edition and refuses one that holds none, so a panel account with the
 "staff" role but no edition does not see a link the enforcer would answer
-with 403. Every other screen under ADMIN_PREFIXES it refuses to all but the
+with 403. On a screen whose check reads nothing but the edition, asked with
+view_args that name one, it runs that check instead, so the button of each
+row of the editions list follows what its screen allows in that edition.
+Every other screen under ADMIN_PREFIXES it refuses to all but the
 site administrator, as the enforcer does, so a control that asks for one of
 them, such as the current edition flag of the editions form, is offered to
 the site administrator only. For the site administrator it passes and the
@@ -213,18 +216,23 @@ def _on_the_event(action):
 
 
 def _on_the_edition(action):
-    def check(svc, args):
+    def check(svc, args, user=None):
         edition_id = _as_id(args.get("edition_id"))
         if edition_id is None:
             return False
-        return svc.can(current_user, action, edition_id)
+        return svc.can(current_user if user is None else user, action, edition_id)
 
+    # It reads nothing but the edition the view arguments name, so the
+    # access policy runs it to answer for one edition (staff_of_some_edition).
+    check.edition_only = True
     return check
 
 
 # The gallery, the posters and the sponsors are the edition's own page, like
 # the name, dates and venue admin_edit changes, so they ask for the same
-# capability: manage_edition, which only the editor of that edition has.
+# capability, manage_edition, which only the editor of that edition has.
+# admin_edit asks for it to open the form, and SAVE_RULES check a save
+# further.
 _manage_the_edition = _on_the_edition("manage_edition")
 
 
@@ -341,18 +349,26 @@ def staff_of_some_edition(user, endpoint, view_args):
     """Access policy for the events and editions admin.
 
     None for the site administrator, before any query, so the roles let them
-    in even when the staff table cannot be read. For the screens in
-    STAFF_ENDPOINTS, True for an account that holds a role in some edition
-    and False for one that holds none. False for every other screen, which
-    the enforcer keeps for the site administrator, so has_role answers as
-    the enforcer will for a link or a control that asks for one of them.
-    What the account may do in each edition is the enforcer's business.
+    in even when the staff table cannot be read. For a screen in
+    STAFF_ENDPOINTS whose check reads nothing but the edition, asked with
+    view_args that name one, what that check answers for the account, so a
+    button on the row of an edition, which has_role asks with that edition,
+    is drawn exactly when its screen opens for it. For the other screens in
+    STAFF_ENDPOINTS, and for those asked with no edition, True for an
+    account that holds a role in some edition and False for one that holds
+    none. False for every other screen, which the enforcer keeps for the
+    site administrator, so has_role answers as the enforcer will for a link
+    or a control that asks for one of them. What else the account may do in
+    each edition is the enforcer's business.
     """
     svc = _svc()
     if svc.is_admin(user):
         return None
-    if endpoint not in STAFF_ENDPOINTS:
+    check = STAFF_ENDPOINTS.get(endpoint)
+    if check is None:
         return False
+    if getattr(check, "edition_only", False) and "edition_id" in view_args:
+        return bool(check(svc, view_args, user))
     return bool(svc.editions_for(user))
 
 

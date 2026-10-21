@@ -63,9 +63,13 @@ reason rather than answered with a bare 403, and the form shows the edition
 as it is stored.
 
 The editions list does not offer the staff of an edition the buttons that
-add an edition, set the current one or delete one, nor the events admin
-its "+ New edition" button, since the access policy refuses those screens
-to them.
+add an edition, set the current one or delete one, nor the events admin its
+"+ New edition" button, since the access policy refuses those screens to
+them. On the row of each edition it draws Edit, Photos, Posters, Sponsors
+and Adopt events only where the account's role in that edition opens them,
+since the list asks the policy about the edition of the row, and the policy
+answers as the screen's check does. So the editor of an edition gets them on
+its row only, and an author or a contributor on no row.
 
 The feature refines `splent_feature_events` with the author of each event
 (`Event.created_by`), stamped with the account that adds it. The events
@@ -113,11 +117,15 @@ the staff table cannot be read. On the screens in `STAFF_ENDPOINTS` it
 answers True for an account that holds a role in some edition and False for
 one that holds none, so a panel account with the `staff` role and no edition
 gets 403 and does not see the Events and Editions links, which the enforcer
-would answer with 403 anyway. Every other screen under those prefixes is one
-the enforcer keeps for the site administrator, and there the policy refuses
-everyone else, so a link or a control that asks for one of them, such as the
-current edition flag of the editions form, is shown to the site
-administrator only.
+would answer with 403 anyway. The edit form of an edition, adopting events,
+the gallery, the posters and the sponsors have a check that reads nothing
+but the edition, and there a question that names an edition in its
+`view_args` gets that check's answer for the account in that edition, so a
+button for one edition follows what its screen allows there. Every other
+screen under those prefixes is one the enforcer keeps for the site
+administrator, and there the policy refuses everyone else, so a link or a
+control that asks for one of them, such as the current edition flag of the
+editions form, is shown to the site administrator only.
 
 | Account                      | Events and editions admin | Events and Editions links |
 |------------------------------|---------------------------|---------------------------|
@@ -139,11 +147,12 @@ splent feature:add splent_feature_edition_staff
 ```
 
 It needs `splent_feature_editions` 0.2.0 or later, the first version that
-sends `event-edition-choices` and has `EditionsService.current_if_saved`
-and `edition_form_data`, which the selector and the enforcer use. With an
-older version the enforcer logs that editions is too old and refuses every
-save of an edition by its staff with 403, since it cannot tell whether the
-save moves the current edition. The contract's `requires.features` names a
+sends `event-edition-choices`, has `EditionsService.current_if_saved` and
+`edition_form_data`, and asks about the edition of each row of its list,
+which the selector, the enforcer and the row buttons use. With an older
+version the enforcer logs that editions is too old and refuses every save of
+an edition by its staff with 403, since it cannot tell whether the save
+moves the current edition. The contract's `requires.features` names a
 feature without a version, so the floor is stated here.
 `splent_feature_editions` does not depend on this feature.
 
