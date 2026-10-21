@@ -9,9 +9,14 @@ table in the README, so they check the enforcer instead of repeating it.
 from datetime import date
 
 import pytest
+from flask import request
+from flask_login import login_user
+from werkzeug.exceptions import Forbidden
+from werkzeug.routing import Rule
 
 from splent_framework.db import db
 from splent_io.splent_feature_auth.models import User
+from splent_io.splent_feature_edition_staff.enforcer import enforce_edition_scope
 from splent_io.splent_feature_edition_staff.services import EditionStaffService
 from splent_io.splent_feature_editions.models import Edition
 from splent_io.splent_feature_events.models import Event
@@ -307,3 +312,38 @@ def test_every_admin_screen_has_a_case(test_app):
         for method in rule.methods - {"HEAD", "OPTIONS"}
     }
     assert served == {(case[0], case[1]) for case in SCREENS}
+
+
+# The screens that read the edition from the URL, written out by hand. Their
+# rules only match digits, so the values below reach the checks only from a
+# rule that matches more, such as one a later version of editions declares.
+EDITION_IN_THE_URL = [
+    "editions.admin_edit",
+    "editions.admin_adopt",
+    "editions.admin_photos",
+    "editions.admin_photos_attach",
+    "editions.admin_photos_detach",
+    "editions.admin_photos_reorder",
+    "editions.admin_sponsors",
+    "editions.admin_sponsors_attach",
+    "editions.admin_sponsors_detach",
+]
+
+
+@pytest.mark.parametrize("value", ["abc", "1.5", "\u00b2"])
+@pytest.mark.parametrize("endpoint", EDITION_IN_THE_URL)
+def test_an_edition_in_the_url_that_is_not_an_id_is_refused(
+    test_client, endpoint, value
+):
+    """Asked of the hook itself with a rule that matches any value, since the
+    app's own rules turn such a URL into a 404 before the hook runs."""
+    app = test_client.application
+    ids = _setup(app)
+    with app.test_request_context(f"/admin/editions/{value}/screen"):
+        request.url_rule = Rule(
+            "/admin/editions/<edition_id>/screen", endpoint=endpoint
+        )
+        request.view_args = {"edition_id": value}
+        login_user(db.session.get(User, ids["editor"]))
+        with pytest.raises(Forbidden):
+            enforce_edition_scope()

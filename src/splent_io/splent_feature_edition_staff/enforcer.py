@@ -37,6 +37,9 @@ in signals.py, because a flush cannot tell the form from code that names an
 author on purpose, and a refusal leaves the whole save undone, as a refused
 move does.
 
+An edition id that is not all digits, from the form or the URL, is refused
+like one the account holds no role in.
+
 The site administrator (User.role == 'admin') passes every check. A user with
 no edition role is refused the events/editions admin entirely.
 """
@@ -79,6 +82,14 @@ def _event(event_id):
         return None
 
 
+def _as_id(value):
+    """*value*, from a form or a URL, as an id, or None when it is not all
+    ASCII digits. role_of reads an id with int(), so a value such as "abc"
+    or "1.5" must not reach it."""
+    text = str(value if value is not None else "").strip()
+    return int(text) if text.isascii() and text.isdigit() else None
+
+
 # ── Checks, one per kind of screen ──────────────────────────────────────
 # Each takes the service and the request's view arguments and answers whether
 # the current user, already known to hold a role in some edition, may go on.
@@ -92,8 +103,10 @@ def _any_edition_role(svc, args):
 def _may_add_events_to(svc, edition_id):
     """Whether the current user may put an event in *edition_id*, the form's
     value. An event outside any edition is site-level, so an empty value is
-    refused, and only the site administrator, who never gets here, sends it."""
-    if not edition_id:
+    refused, and only the site administrator, who never gets here, sends it.
+    A value that is not an id is refused too."""
+    edition_id = _as_id(edition_id)
+    if edition_id is None:
         return False
     return svc.can(current_user, "create_event", edition_id)
 
@@ -151,7 +164,10 @@ def _on_the_event(action):
 
 def _on_the_edition(action):
     def check(svc, args):
-        return svc.can(current_user, action, args.get("edition_id"))
+        edition_id = _as_id(args.get("edition_id"))
+        if edition_id is None:
+            return False
+        return svc.can(current_user, action, edition_id)
 
     return check
 

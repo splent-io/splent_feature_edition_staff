@@ -230,3 +230,24 @@ def test_a_new_event_is_written_by_whoever_adds_it(
             assert event is None
         else:
             assert event.created_by == ids[keeps]
+
+
+# Values of the edition field that are not an edition id. All but "-1" used
+# to reach int() in role_of and answer 500.
+NOT_AN_ID = ["abc", "1.5", "-1", "1e3", "0x1", "\u00b2"]
+
+
+@pytest.mark.parametrize("value", NOT_AN_ID)
+@pytest.mark.parametrize("screen", ["new", "edit"])
+def test_an_edition_that_is_not_an_id_is_refused(test_client, screen, value):
+    app = test_client.application
+    ids = _setup(app)
+    event_id = ids["author_event"]
+    url = "/admin/events/new" if screen == "new" else f"/admin/events/{event_id}/edit"
+    response = _as(test_client, ids["author"]).post(
+        url, data={"title": "Not an id", "kind": "talk", "edition_id": value}
+    )
+    assert response.status_code == 403
+    with app.app_context():
+        assert Event.query.filter_by(title="Not an id").first() is None
+    assert _event(app, event_id)["edition_id"] == ids["A"]
