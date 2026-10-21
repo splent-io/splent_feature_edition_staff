@@ -7,12 +7,14 @@ draft or moving a start date can change which edition the site shows as
 current without touching the flag. The enforcer refuses the editor of an
 edition the unpublishing of the flagged edition, and any save that changes
 whether the edition is published, its start date or its number when it
-would change the current edition. The site administrator does any of it.
+would change the current edition, and sends the save back to the form with
+the reason. The site administrator does any of it.
 Over HTTP, so the screen's own gate, this feature's access policy and the
 enforcer all answer, as they do for a visitor.
 """
 
 from datetime import date
+from urllib.parse import urlsplit
 
 import pytest
 
@@ -24,15 +26,15 @@ from splent_io.splent_feature_editions.services import EditionsService
 
 # Edition A as stored, edition B beside it (published, starting on 1 November
 # 2089, unless it says otherwise, and stored after A), what the form changes
-# in A, what the editor of A gets back, and whether the change moves the
-# current edition when the site administrator saves it.
+# in A, what becomes of the editor's save (see _outcome), and whether the
+# change moves the current edition when the site administrator saves it.
 SAVES = [
     (
         "unpublishing the flagged edition",
         dict(year=2088, is_current=True),
         {},
         {"published": False},
-        403,
+        "refused",
         True,
     ),
     (
@@ -43,7 +45,7 @@ SAVES = [
         dict(year=2088, is_current=True),
         dict(is_current=True),
         {"published": False},
-        403,
+        "refused",
         False,
     ),
     (
@@ -54,7 +56,7 @@ SAVES = [
         dict(year=2088, is_current=True),
         dict(is_current=True),
         {"name": "Edition A renamed"},
-        403,
+        "refused",
         True,
     ),
     (
@@ -62,7 +64,7 @@ SAVES = [
         dict(year=2090),
         dict(is_current=True),
         {"published": False},
-        302,
+        "saved",
         False,
     ),
     (
@@ -70,7 +72,7 @@ SAVES = [
         dict(year=2088, is_current=True),
         {},
         {"starts_on": date(2001, 1, 1)},
-        302,
+        "saved",
         False,
     ),
     (
@@ -78,7 +80,7 @@ SAVES = [
         dict(year=2090),
         {},
         {"published": False},
-        403,
+        "refused",
         True,
     ),
     (
@@ -86,7 +88,7 @@ SAVES = [
         dict(year=2088),
         {},
         {"published": False},
-        302,
+        "saved",
         False,
     ),
     (
@@ -94,7 +96,7 @@ SAVES = [
         dict(year=2088),
         {},
         {"starts_on": date(2095, 1, 1)},
-        403,
+        "refused",
         True,
     ),
     (
@@ -102,7 +104,7 @@ SAVES = [
         dict(year=2090),
         {},
         {"starts_on": date(2001, 1, 1)},
-        403,
+        "refused",
         True,
     ),
     (
@@ -110,7 +112,7 @@ SAVES = [
         dict(year=2088),
         {},
         {"starts_on": date(2001, 1, 1)},
-        302,
+        "saved",
         False,
     ),
     (
@@ -118,7 +120,7 @@ SAVES = [
         dict(year=2090, published=False),
         {},
         {"published": True},
-        403,
+        "refused",
         True,
     ),
     (
@@ -126,7 +128,7 @@ SAVES = [
         dict(year=2088, published=False),
         {},
         {"published": True},
-        302,
+        "saved",
         False,
     ),
     (
@@ -134,7 +136,7 @@ SAVES = [
         dict(year=2088, published=False, is_current=True),
         {},
         {"published": True},
-        403,
+        "refused",
         True,
     ),
     (
@@ -142,7 +144,7 @@ SAVES = [
         dict(year=2089, number=1),
         dict(number=2),
         {"number": 3},
-        403,
+        "refused",
         True,
     ),
     (
@@ -150,7 +152,7 @@ SAVES = [
         dict(year=2089, number=1),
         dict(number=4),
         {"number": 3},
-        302,
+        "saved",
         False,
     ),
 ]
@@ -195,6 +197,18 @@ def _as(client, user_id):
     return client
 
 
+def _outcome(client, response, form_url):
+    """ "saved" for a save that went on to the editions list, "refused" for
+    one sent back to the form with the reason flashed, else the status."""
+    if response.status_code != 302:
+        return response.status_code
+    if urlsplit(response.headers["Location"]).path != form_url:
+        return "saved"
+    with client.session_transaction() as session:
+        flashed = session.get("_flashes", [])
+    return "refused" if flashed and flashed[-1][0] == "danger" else "sent back"
+
+
 def _state(app, ids):
     """Edition A as stored, and which edition is current, by key."""
     with app.app_context():
@@ -237,14 +251,13 @@ def test_the_editor_leaves_the_current_edition_where_it_is(
     app = test_client.application
     ids = _setup(app, a, b)
     before = _state(app, ids)
-    response = _as(test_client, ids["editor"]).post(
-        f"/admin/editions/{ids['A']}/edit", data=_form(before, change)
-    )
-    assert response.status_code == expected
+    url = f"/admin/editions/{ids['A']}/edit"
+    response = _as(test_client, ids["editor"]).post(url, data=_form(before, change))
+    assert _outcome(test_client, response, url) == expected
     after = _state(app, ids)
     assert after["current"] == before["current"]
-    if expected == 403:
-        # Nothing of the form was applied on the way to the 403.
+    if expected == "refused":
+        # Nothing of the form was applied on the way back to the form.
         assert after == before
     else:
         assert after == {**before, **change}
@@ -257,10 +270,9 @@ def test_the_site_admin_changes_the_current_edition_any_way(
     app = test_client.application
     ids = _setup(app, a, b)
     before = _state(app, ids)
-    response = _as(test_client, ids["admin"]).post(
-        f"/admin/editions/{ids['A']}/edit", data=_form(before, change)
-    )
-    assert response.status_code == 302
+    url = f"/admin/editions/{ids['A']}/edit"
+    response = _as(test_client, ids["admin"]).post(url, data=_form(before, change))
+    assert _outcome(test_client, response, url) == "saved"
     after = _state(app, ids)
     assert {k: after[k] for k in change} == change
     assert (after["current"] != before["current"]) is moves
@@ -284,10 +296,9 @@ def test_a_stale_form_is_refused(test_client, a_was_current):
     )
     assert response.status_code == 302
     before = _state(app, ids)
-    response = _as(test_client, ids["editor"]).post(
-        f"/admin/editions/{ids['A']}/edit", data=form
-    )
-    assert response.status_code == 403
+    url = f"/admin/editions/{ids['A']}/edit"
+    response = _as(test_client, ids["editor"]).post(url, data=form)
+    assert _outcome(test_client, response, url) == "refused"
     assert _state(app, ids) == before
     assert before["current"] == current
 

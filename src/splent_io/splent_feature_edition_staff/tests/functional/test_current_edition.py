@@ -3,8 +3,9 @@
 The edit form of an edition sends its current edition flag, and the editions
 admin saves it, clearing the flag of every other edition. The editor of an
 edition opens that form, so the enforcer refuses a save whose flag differs
-from the edition's own to all but the site administrator, and the form shows
-anyone else the flag without letting them change it. The flagged edition is
+from the edition's own to all but the site administrator, sending it back
+to the form with the reason, and the form shows anyone else the flag
+without letting them change it. The flagged edition is
 the current one while it is published, so the form shows them its Published
 box locked too, and says why. Over HTTP, so the screen's own gate, this
 feature's access policy and the enforcer all answer, as they do for a
@@ -14,8 +15,10 @@ could change the current edition.
 
 from datetime import date
 from html.parser import HTMLParser
+from urllib.parse import urlsplit
 
 import pytest
+from markupsafe import escape
 
 from splent_framework.db import db
 from splent_io.splent_feature_auth.models import User
@@ -23,16 +26,17 @@ from splent_io.splent_feature_edition_staff.services import EditionStaffService
 from splent_io.splent_feature_editions.models import Edition
 
 # Who saves edition A, whether A is current before the save, whether the
-# form sends the flag, what they get back and whether A is current after.
+# form sends the flag, what becomes of the save (see _outcome) and whether A
+# is current after.
 SAVES = [
-    ("editor", False, False, 302, False),
-    ("editor", True, True, 302, True),
-    ("editor", False, True, 403, False),
-    ("editor", True, False, 403, True),
-    ("staff", False, True, 403, False),
-    ("staff", True, False, 403, True),
-    ("admin", False, True, 302, True),
-    ("admin", True, False, 302, False),
+    ("editor", False, False, "saved", False),
+    ("editor", True, True, "saved", True),
+    ("editor", False, True, "refused", False),
+    ("editor", True, False, "refused", True),
+    ("staff", False, True, "refused", False),
+    ("staff", True, False, "refused", True),
+    ("admin", False, True, "saved", True),
+    ("admin", True, False, "saved", False),
 ]
 
 
@@ -80,6 +84,18 @@ def _as(client, user_id):
         session["_user_id"] = str(user_id)
         session["_fresh"] = True
     return client
+
+
+def _outcome(client, response, form_url):
+    """ "saved" for a save that went on to the editions list, "refused" for
+    one sent back to the form with the reason flashed, else the status."""
+    if response.status_code != 302:
+        return response.status_code
+    if urlsplit(response.headers["Location"]).path != form_url:
+        return "saved"
+    with client.session_transaction() as session:
+        flashed = session.get("_flashes", [])
+    return "refused" if flashed and flashed[-1][0] == "danger" else "sent back"
 
 
 def _edition(app, edition_id):
@@ -152,14 +168,13 @@ def test_only_the_site_admin_changes_the_current_edition(
     form = {"name": "Renamed by its staff", "published": "on"}
     if sends:
         form["is_current"] = "on"
-    response = _as(test_client, ids[who]).post(
-        f"/admin/editions/{ids['A']}/edit", data=form
-    )
-    assert response.status_code == expected
+    url = f"/admin/editions/{ids['A']}/edit"
+    response = _as(test_client, ids[who]).post(url, data=form)
+    assert _outcome(test_client, response, url) == expected
     edition = _edition(app, ids["A"])
     assert edition["is_current"] is is_current
-    if expected == 403:
-        # Nothing of the form was applied on the way to the 403.
+    if expected == "refused":
+        # Nothing of the form was applied on the way back to the form.
         assert edition["name"] == "Edition A"
         assert _edition(app, ids["B"])["is_current"] is not was_current
     else:
@@ -232,3 +247,27 @@ def test_the_editor_saves_the_form_as_drawn(test_client, a_is_current):
         "is_current": a_is_current,
         "published": True,
     }
+
+
+@pytest.mark.parametrize("a_is_current", [True, False])
+def test_a_refused_save_says_why_on_the_form(test_client, a_is_current):
+    """The editor opens the form, so a save refused by the current edition
+    rules lands back on it, with the reason above the form and the flag as
+    it is stored."""
+    app = test_client.application
+    ids = _setup(app, a_is_current)
+    client = _as(test_client, ids["editor"])
+    url = f"/admin/editions/{ids['A']}/edit"
+    form = {"name": "Renamed by its editor", "published": "on"}
+    if not a_is_current:
+        form["is_current"] = "on"
+    response = client.post(url, data=form)
+    assert _outcome(client, response, url) == "refused"
+    with client.session_transaction() as session:
+        reason = session["_flashes"][-1][1]
+    page = client.get(url).get_data(as_text=True)
+    assert 'class="alert alert-danger' in page
+    assert str(escape(reason)) in page
+    drawn = _EditionForm()
+    drawn.feed(page)
+    assert ("checked" in drawn.checkbox) is a_is_current

@@ -50,7 +50,9 @@ flagged one is unpublished, or, with none flagged, when the published
 edition that starts last changes. So the editor of an edition may not
 unpublish the flagged one, and a save that changes whether the edition is
 published, its start date or its number is refused when it would change
-the edition the editions feature calls current.
+the edition the editions feature calls current. These are SAVE_RULES. The
+editor may open the form and only the save is refused, so it goes back to
+the form with the reason flashed rather than to a bare 403.
 
 An edition id that is not all digits, from the form or the URL, is refused
 like one the account holds no role in.
@@ -63,7 +65,8 @@ from __future__ import annotations
 
 from types import MappingProxyType
 
-from flask import abort, current_app, request
+from flask import abort, current_app, flash, redirect, request, url_for
+from flask_babel import gettext as _
 from flask_login import current_user
 
 from splent_framework.services.service_locator import service_proxy
@@ -77,7 +80,7 @@ ADMIN_PREFIXES = ("events.admin", "editions.admin")
 # are left out of STAFF_ENDPOINTS on purpose, so the enforcer and the access
 # policy refuse them. The current edition flag of the edit form, and the
 # other ways a save of that form could move the current edition, are checked
-# by _edit_edition.
+# by _current_edition_refusal (SAVE_RULES).
 ADMIN_ONLY_ENDPOINTS = frozenset(
     {
         "editions.admin_new",
@@ -225,20 +228,6 @@ def _on_the_edition(action):
 _manage_the_edition = _on_the_edition("manage_edition")
 
 
-def _edit_edition(svc, args):
-    """Editing an edition asks for manage_edition on it. A save leaves the
-    current edition where it is, since saying which edition is current is
-    site-level, as admin_set_current is (see _keeps_the_current_edition)."""
-    if not _manage_the_edition(svc, args):
-        return False
-    if request.method != "POST":
-        return True
-    edition = _edition(_as_id(args.get("edition_id")))
-    if edition is None:
-        return True  # let the view 404
-    return _keeps_the_current_edition(edition)
-
-
 def _id(edition):
     return edition.id if edition is not None else None
 
@@ -262,29 +251,48 @@ def _save_reader():
     return edition_form_data, current_if_saved
 
 
-def _keeps_the_current_edition(edition):
-    """Whether saving the form into *edition* leaves the current edition
-    where it is, read from the form as the editions view saves it.
+def _current_edition_refusal(svc, args):
+    """Why a save of the edition form is refused, or None to let it through.
 
-    The flag must be the edition's own. The flagged edition may not be
-    unpublished, as that hands the site to another edition whatever the
-    dates say. Any other change to what EditionsService.current() reads,
-    whether the edition is published, its start date or its number, is
-    allowed when current() returns the same edition before and after it,
-    which the service works out without saving anything. With a version of
-    editions too old to work that out, the save is refused.
+    Saying which edition is current is site-level, as admin_set_current
+    is, so the save must leave the current edition where it is, read from
+    the form as the editions view saves it. The flag must be the edition's
+    own. The flagged edition may not be unpublished, as that hands the site
+    to another edition whatever the dates say. Any other change to what
+    EditionsService.current() reads, whether the edition is published, its
+    start date or its number, is allowed when current() returns the same
+    edition before and after it, which the service works out without saving
+    anything. With a version of editions too old to work that out, the save
+    gets 403.
     """
+    edition = _edition(_as_id(args.get("edition_id")))
+    if edition is None:
+        return None  # let the view 404
     reader = _save_reader()
     if reader is None:
-        return False
+        abort(403)
     edition_form_data, current_if_saved = reader
     data = edition_form_data(request.form)
     if data["is_current"] != bool(edition.is_current):
-        return False
+        return _(
+            "Nothing was saved. Your account does not change which edition is "
+            "current, and this form would have changed the current edition "
+            "flag, perhaps because it was opened before the flag moved. The "
+            "form now shows the edition as it is."
+        )
     if edition.is_current and edition.published and not data["published"]:
-        return False
+        return _(
+            "Nothing was saved. This edition is flagged as the current one, "
+            "and your account does not unpublish it."
+        )
     before = _id(service_proxy("EditionsService").current())
-    return _id(current_if_saved(edition, data)) == before
+    if _id(current_if_saved(edition, data)) != before:
+        return _(
+            "Nothing was saved. With these changes another edition would be "
+            "current, and your account does not change which edition is "
+            "current."
+        )
+    return None
 
 
 # Every screen the staff of an edition may open, with the check the enforcer
@@ -301,7 +309,7 @@ STAFF_ENDPOINTS = MappingProxyType(
         "events.admin_delete": _on_the_event("delete_event"),
         # Editions admin
         "editions.admin_index": _any_edition_role,
-        "editions.admin_edit": _edit_edition,
+        "editions.admin_edit": _manage_the_edition,
         # The one way the staff of an edition take events out of the site
         # level, on purpose. The editor attaches the events with no edition
         # dated within it, and they are the edition's from then on.
@@ -313,6 +321,18 @@ STAFF_ENDPOINTS = MappingProxyType(
         "editions.admin_sponsors": _manage_the_edition,
         "editions.admin_sponsors_attach": _manage_the_edition,
         "editions.admin_sponsors_detach": _manage_the_edition,
+    }
+)
+
+
+# What a save must also keep on a screen in STAFF_ENDPOINTS, checked after
+# the screen's own check passes. Each answers None to let the save through
+# or the reason it is refused. The account may open the form and only that
+# save is refused, so the enforcer flashes the reason and sends the save
+# back to the form, which shows what is stored, instead of a bare 403.
+SAVE_RULES = MappingProxyType(
+    {
+        "editions.admin_edit": _current_edition_refusal,
     }
 )
 
@@ -356,9 +376,16 @@ def enforce_edition_scope():
         abort(403)
 
     # Refused unless this feature has decided the screen and its check passes.
+    view_args = request.view_args or {}
     check = STAFF_ENDPOINTS.get(endpoint)
-    if check is None or not check(svc, request.view_args or {}):
+    if check is None or not check(svc, view_args):
         abort(403)
+    rule = SAVE_RULES.get(endpoint)
+    if rule is not None and request.method == "POST":
+        reason = rule(svc, view_args)
+        if reason:
+            flash(reason, "danger")
+            return redirect(url_for(endpoint, **view_args))
     return None
 
 

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PROJECT VERSION\n"
 "Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
-"POT-Creation-Date: 2026-08-16 17:37+0000\n"
+"POT-Creation-Date: 2026-10-21 03:57+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -16,6 +16,26 @@ msgstr ""
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.18.0\n"
+
+#: src/splent_io/splent_feature_edition_staff/enforcer.py:278
+msgid ""
+"Nothing was saved. Your account does not change which edition is current,"
+" and this form would have changed the current edition flag, perhaps "
+"because it was opened before the flag moved. The form now shows the "
+"edition as it is."
+msgstr ""
+
+#: src/splent_io/splent_feature_edition_staff/enforcer.py:285
+msgid ""
+"Nothing was saved. This edition is flagged as the current one, and your "
+"account does not unpublish it."
+msgstr ""
+
+#: src/splent_io/splent_feature_edition_staff/enforcer.py:291
+msgid ""
+"Nothing was saved. With these changes another edition would be current, "
+"and your account does not change which edition is current."
+msgstr ""
 
 #: src/splent_io/splent_feature_edition_staff/templates/edition_staff/admin/edition.html:2
 #: src/splent_io/splent_feature_edition_staff/templates/edition_staff/admin/index.html:14

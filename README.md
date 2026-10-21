@@ -42,20 +42,25 @@ form offers no move that the save refuses. This feature answers the
 
 The edit form of an edition sends its current edition flag, so a save by
 anyone but the site administrator whose flag differs from the edition's own
-gets 403 and changes nothing, and the form shows them the flag without
-letting them change it. The form carries the flag as it was when it was
-drawn, so a stale form, drawn before the site administrator moved the flag,
-is refused the same way and cannot put the flag back.
+changes nothing and goes back to the form, with the reason above it, and the
+form shows them the flag without letting them change it. The form carries
+the flag as it was when it was drawn, so a stale form, drawn before the site
+administrator moved the flag, is refused the same way and cannot put the
+flag back.
 
-The site also shows another edition as current when the flagged one is
-unpublished, or, while no published edition is flagged, when the published
-edition that starts last changes. So the editor of an edition may not unpublish the flagged
-edition, and a save that changes whether the edition is published, its
-start date or its number gets 403 when it would change the edition
-`splent_feature_editions` calls current. The enforcer asks that feature
-what the current edition would be after the save, which it works out
-without saving anything. The form shows the editor the Published box
-locked where it decides the current edition, and says why.
+The site shows the flagged edition as current while it is published. When no
+published edition is flagged, it shows the published edition that starts
+last, and of two that start on the same day the one with the higher number.
+So the editor of an edition may not unpublish the flagged edition, and a
+save that changes whether the edition is published, its start date or its
+number is refused the same way when it would change the edition
+`splent_feature_editions` calls current. The enforcer asks that feature what
+the current edition would be after the save, which it works out without
+saving anything. The form shows the editor the Published box locked where it
+decides the current edition, and says why. Since the editor may open the
+form and only that save is refused, the save is sent back to it with the
+reason rather than answered with a bare 403, and the form shows the edition
+as it is stored.
 
 The editions list does not offer the staff of an edition the buttons that
 add an edition, set the current one or delete one, nor the events admin
