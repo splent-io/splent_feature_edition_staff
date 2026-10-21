@@ -135,10 +135,12 @@ splent feature:add splent_feature_edition_staff
 
 It needs `splent_feature_editions` 0.2.0 or later, the first version that
 sends `event-edition-choices` and has `EditionsService.current_if_saved`
-and `edition_form_data`, which the selector and the enforcer use. The
-contract's `requires.features` names a feature without a version, so the
-floor is stated here. `splent_feature_editions` does not depend on this
-feature.
+and `edition_form_data`, which the selector and the enforcer use. With an
+older version the enforcer logs that editions is too old and refuses every
+save of an edition by its staff with 403, since it cannot tell whether the
+save moves the current edition. The contract's `requires.features` names a
+feature without a version, so the floor is stated here.
+`splent_feature_editions` does not depend on this feature.
 
 ## Develop
 

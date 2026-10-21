@@ -63,7 +63,7 @@ from __future__ import annotations
 
 from types import MappingProxyType
 
-from flask import abort, request
+from flask import abort, current_app, request
 from flask_login import current_user
 
 from splent_framework.services.service_locator import service_proxy
@@ -243,6 +243,25 @@ def _id(edition):
     return edition.id if edition is not None else None
 
 
+def _save_reader():
+    """editions' edition_form_data and EditionsService.current_if_saved,
+    which splent_feature_editions has since 0.2.0, or None, with the reason
+    logged, when the installed version is older and lacks them."""
+    try:
+        from splent_io.splent_feature_editions.routes import edition_form_data
+
+        current_if_saved = service_proxy("EditionsService").current_if_saved
+    except (ImportError, AttributeError):
+        current_app.logger.error(
+            "splent_feature_edition_staff needs splent_feature_editions 0.2.0 "
+            "or later, which has edition_form_data and "
+            "EditionsService.current_if_saved. The installed version lacks "
+            "them, so every save of an edition by its staff is refused."
+        )
+        return None
+    return edition_form_data, current_if_saved
+
+
 def _keeps_the_current_edition(edition):
     """Whether saving the form into *edition* leaves the current edition
     where it is, read from the form as the editions view saves it.
@@ -252,18 +271,20 @@ def _keeps_the_current_edition(edition):
     dates say. Any other change to what EditionsService.current() reads,
     whether the edition is published, its start date or its number, is
     allowed when current() returns the same edition before and after it,
-    which the service works out without saving anything.
+    which the service works out without saving anything. With a version of
+    editions too old to work that out, the save is refused.
     """
-    from splent_io.splent_feature_editions.routes import edition_form_data
-
+    reader = _save_reader()
+    if reader is None:
+        return False
+    edition_form_data, current_if_saved = reader
     data = edition_form_data(request.form)
     if data["is_current"] != bool(edition.is_current):
         return False
     if edition.is_current and edition.published and not data["published"]:
         return False
-    editions = service_proxy("EditionsService")
-    before = _id(editions.current())
-    return _id(editions.current_if_saved(edition, data)) == before
+    before = _id(service_proxy("EditionsService").current())
+    return _id(current_if_saved(edition, data)) == before
 
 
 # Every screen the staff of an edition may open, with the check the enforcer
