@@ -55,7 +55,7 @@ hello = { usage = "", help = "Example command \u2014 replace with your own." }
 features = ["auth", "editions", "events"]
 features_manual = ["auth", "editions"]
 env_vars = []
-signals  = []
+signals  = ["event-edition-choices"]
 
 [tool.splent.contract.extensible]
 services  = ["EditionStaffService"]

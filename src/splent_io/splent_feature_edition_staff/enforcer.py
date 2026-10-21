@@ -38,7 +38,9 @@ form that names anyone but the event's author, or for a new event anyone but
 the account adding it, is refused. That is decided here and not at flush time
 in signals.py, because a flush cannot tell the form from code that names an
 author on purpose, and a refusal leaves the whole save undone, as a refused
-move does.
+move does. The edition selector of that form offers only the editions the
+account may add events to (``event_editions_for``, which signals.py hands to
+the editions feature), so the form itself offers no move it refuses.
 
 The editions admin saves the current edition flag its form sends. Saying
 which edition is current is site-level, as admin_set_current is, so a save
@@ -116,15 +118,38 @@ def _any_edition_role(svc, args):
     return True
 
 
-def _may_add_events_to(svc, edition_id):
-    """Whether the current user may put an event in *edition_id*, the form's
-    value. An event outside any edition is site-level, so an empty value is
-    refused, and only the site administrator, who never gets here, sends it.
-    A value that is not an id is refused too."""
+def _may_add_events_to(svc, edition_id, user=None):
+    """Whether *user*, the current one unless given, may put an event in
+    *edition_id*, the form's value. An event outside any edition is
+    site-level, so an empty value is refused, and only the site
+    administrator, who never gets here, sends it. A value that is not an id
+    is refused too."""
     edition_id = _as_id(edition_id)
     if edition_id is None:
         return False
-    return svc.can(current_user, "create_event", edition_id)
+    return svc.can(current_user if user is None else user, "create_event", edition_id)
+
+
+def event_editions_for(user, choices):
+    """The choices of the events form's edition selector that *user* may
+    save an event into, by the rule the checks below apply to that form.
+
+    *choices* holds editions, and None for "No edition". None, which has no
+    say, for the site administrator, who saves an event anywhere. For anyone
+    else, the editions they may add events to, so "No edition", which is
+    site-level, is never among them.
+    """
+    svc = _svc()
+    if svc.is_admin(user):
+        return None
+    theirs = set(svc.editions_for(user))
+    return [
+        choice
+        for choice in choices
+        if choice is not None
+        and choice.id in theirs
+        and _may_add_events_to(svc, choice.id, user)
+    ]
 
 
 def _form_keeps_the_author(*allowed):

@@ -26,10 +26,17 @@ nobody but the site administrator moves an event into an edition they hold
 no role in. Taking an event out of every edition, and creating, deleting or
 flagging an edition as the current one, stay with the site administrator.
 Whoever saves an event into an edition they are a contributor of saves it as
-a draft, also when they move it there. The edit form of an edition sends its
-current edition flag, so a save by anyone but the site administrator whose
-flag differs from the edition's own gets 403 and changes nothing, and the
-form shows them the flag without letting them change it.
+a draft, also when they move it there.
+
+The edition selector of the events form offers each account the editions it
+may add events to, and "No edition" to the site administrator only, so the
+form offers no move that the save refuses. This feature answers the
+`event-edition-choices` signal of `splent_feature_editions` for that.
+
+The edit form of an edition sends its current edition flag, so a save by
+anyone but the site administrator whose flag differs from the edition's own
+gets 403 and changes nothing, and the form shows them the flag without
+letting them change it.
 
 The feature refines `splent_feature_events` with the author of each event
 (`Event.created_by`), stamped with the account that adds it. The events
