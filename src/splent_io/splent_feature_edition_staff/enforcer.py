@@ -45,7 +45,12 @@ the editions feature), so the form itself offers no move it refuses.
 The editions admin saves the current edition flag its form sends. Saying
 which edition is current is site-level, as admin_set_current is, so a save
 whose flag differs from the edition's own is refused to all but the site
-administrator.
+administrator. The site also shows another edition as current when the
+flagged one is unpublished, or, with none flagged, when the published
+edition that starts last changes. So the editor of an edition may not
+unpublish the flagged one, and a save that changes whether the edition is
+published, its start date or its number is refused when it would change
+the edition the editions feature calls current.
 
 An edition id that is not all digits, from the form or the URL, is refused
 like one the account holds no role in.
@@ -70,8 +75,9 @@ ADMIN_PREFIXES = ("events.admin", "editions.admin")
 # Creating, deleting or flagging an edition as current is site-level: only the
 # administrator does it. Editors manage the editions they already run. These
 # are left out of STAFF_ENDPOINTS on purpose, so the enforcer and the access
-# policy refuse them. The current edition flag of the edit form is checked by
-# _edit_edition.
+# policy refuse them. The current edition flag of the edit form, and the
+# other ways a save of that form could move the current edition, are checked
+# by _edit_edition.
 ADMIN_ONLY_ENDPOINTS = frozenset(
     {
         "editions.admin_new",
@@ -220,9 +226,9 @@ _manage_the_edition = _on_the_edition("manage_edition")
 
 
 def _edit_edition(svc, args):
-    """Editing an edition asks for manage_edition on it. A save keeps the
-    current edition flag as it is, since saying which edition is current is
-    site-level, as admin_set_current is."""
+    """Editing an edition asks for manage_edition on it. A save leaves the
+    current edition where it is, since saying which edition is current is
+    site-level, as admin_set_current is (see _keeps_the_current_edition)."""
     if not _manage_the_edition(svc, args):
         return False
     if request.method != "POST":
@@ -230,7 +236,34 @@ def _edit_edition(svc, args):
     edition = _edition(_as_id(args.get("edition_id")))
     if edition is None:
         return True  # let the view 404
-    return bool(request.form.get("is_current")) == bool(edition.is_current)
+    return _keeps_the_current_edition(edition)
+
+
+def _id(edition):
+    return edition.id if edition is not None else None
+
+
+def _keeps_the_current_edition(edition):
+    """Whether saving the form into *edition* leaves the current edition
+    where it is, read from the form as the editions view saves it.
+
+    The flag must be the edition's own. The flagged edition may not be
+    unpublished, as that hands the site to another edition whatever the
+    dates say. Any other change to what EditionsService.current() reads,
+    whether the edition is published, its start date or its number, is
+    allowed when current() returns the same edition before and after it,
+    which the service works out without saving anything.
+    """
+    from splent_io.splent_feature_editions.routes import edition_form_data
+
+    data = edition_form_data(request.form)
+    if data["is_current"] != bool(edition.is_current):
+        return False
+    if edition.is_current and edition.published and not data["published"]:
+        return False
+    editions = service_proxy("EditionsService")
+    before = _id(editions.current())
+    return _id(editions.current_if_saved(edition, data)) == before
 
 
 # Every screen the staff of an edition may open, with the check the enforcer
