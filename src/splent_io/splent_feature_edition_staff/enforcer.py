@@ -21,7 +21,10 @@ some edition and refuses one that holds none, so a panel account with the
 "staff" role but no edition does not see a link the enforcer would answer
 with 403. On a screen whose check reads nothing but the edition, asked with
 view_args that name one, it runs that check instead, so the button of each
-row of the editions list follows what its screen allows in that edition.
+row of the editions list follows what its screen allows in that edition. On
+a screen whose check reads the event, asked with view_args that name one, it
+runs the check the enforcer runs there, so the buttons of each row of the
+events list follow what their screens allow for that event.
 Every other screen under ADMIN_PREFIXES it refuses to all but the
 site administrator, as the enforcer does, so a control that asks for one of
 them, such as the current edition flag of the editions form, is offered to
@@ -174,6 +177,19 @@ def _form_keeps_the_author(*allowed):
     return (request.form.get("created_by") or "").strip() in allowed
 
 
+def _saving(endpoint, args):
+    """Whether the request being served is the save *args* name on
+    *endpoint*, a POST to that screen for that object. Only then does a
+    check read the form, so the access policy, which asks a check about a
+    row of a list while another request is served, gets what the screen
+    lets the account open, and never reads a form sent to another screen."""
+    return (
+        request.method == "POST"
+        and request.endpoint == endpoint
+        and dict(request.view_args or {}) == dict(args)
+    )
+
+
 def _new_event(svc, args):
     if request.method == "GET":
         return True  # the form lets them choose one of their editions
@@ -183,18 +199,19 @@ def _new_event(svc, args):
     return _may_add_events_to(svc, (request.form.get("edition_id") or "").strip())
 
 
-def _edit_event(svc, args):
+def _edit_event(svc, args, user=None):
     """Editing asks for edit_event on the event's current edition. A save
     keeps the event's author. When the form also moves the event, the
     destination asks for what adding an event there asks for, so nobody
     moves an event into an edition they do not work on, or out of every
     edition."""
+    user = current_user if user is None else user
     event = _event(args.get("event_id"))
     if event is None:
         return True  # let the view 404
-    if not svc.can(current_user, "edit_event", event.edition_id, obj=event):
+    if not svc.can(user, "edit_event", event.edition_id, obj=event):
         return False
-    if request.method != "POST":
+    if not _saving("events.admin_edit", args):
         return True
     if not _form_keeps_the_author(str(event.created_by or "")):
         return False
@@ -203,16 +220,26 @@ def _edit_event(svc, args):
     destination = (request.form.get("edition_id") or "").strip()
     if destination == str(event.edition_id or ""):
         return True
-    return _may_add_events_to(svc, destination)
+    return _may_add_events_to(svc, destination, user)
+
+
+# It reads the event the view arguments name, and the form only on that
+# event's own save, so the access policy runs it to answer for one event
+# (staff_of_some_edition).
+_edit_event.event_only = True
 
 
 def _on_the_event(action):
-    def check(svc, args):
+    def check(svc, args, user=None):
         event = _event(args.get("event_id"))
         if event is None:
             return True  # let the view 404
-        return svc.can(current_user, action, event.edition_id, obj=event)
+        user = current_user if user is None else user
+        return svc.can(user, action, event.edition_id, obj=event)
 
+    # It reads nothing but the event the view arguments name, so the access
+    # policy runs it to answer for one event (staff_of_some_edition).
+    check.event_only = True
     return check
 
 
@@ -358,13 +385,16 @@ def staff_of_some_edition(user, endpoint, view_args):
     STAFF_ENDPOINTS whose check reads nothing but the edition, asked with
     view_args that name one, what that check answers for the account, so a
     button on the row of an edition, which has_role asks with that edition,
-    is drawn exactly when its screen opens for it. For the other screens in
-    STAFF_ENDPOINTS, and for those asked with no edition, True for an
-    account that holds a role in some edition and False for one that holds
-    none. False for every other screen, which the enforcer keeps for the
-    site administrator, so has_role answers as the enforcer will for a link
-    or a control that asks for one of them. What else the account may do in
-    each edition is the enforcer's business.
+    is drawn exactly when its screen opens for it. For a screen whose check
+    reads the event, asked with view_args that name one, what the check the
+    enforcer runs there answers for the account, so a button on the row of
+    an event is drawn exactly when its screen opens for it. For the other
+    screens in STAFF_ENDPOINTS, and for those asked with no edition or
+    event, True for an account that holds a role in some edition and False
+    for one that holds none. False for every other screen, which the
+    enforcer keeps for the site administrator, so has_role answers as the
+    enforcer will for a link or a control that asks for one of them. What
+    else the account may do in each edition is the enforcer's business.
     """
     svc = _svc()
     if svc.is_admin(user):
@@ -373,6 +403,8 @@ def staff_of_some_edition(user, endpoint, view_args):
     if check is None:
         return False
     if getattr(check, "edition_only", False) and "edition_id" in view_args:
+        return bool(check(svc, view_args, user))
+    if getattr(check, "event_only", False) and "event_id" in view_args:
         return bool(check(svc, view_args, user))
     return bool(svc.editions_for(user))
 

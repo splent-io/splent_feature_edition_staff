@@ -84,6 +84,13 @@ since the list asks the policy about the edition of the row, and the policy
 answers as the screen's check does. So the editor of an edition gets them on
 its row only, and an author or a contributor on no row.
 
+The events list does the same with Move, Edit and delete, asking the policy
+about the event of each row. The editor of an edition gets them on the rows
+of its events, an author on the rows of the events they wrote, a
+contributor Move and Edit there without delete, and none of them on the
+events of another edition or of the site level. The list itself stays open
+to all of them, read only where no button shows.
+
 The feature refines `splent_feature_events` with the author of each event
 (`Event.created_by`), stamped with the account that adds it. The events
 admin saves every column its form sends, so a save whose form names anyone
@@ -134,11 +141,15 @@ would answer with 403 anyway. The edit form of an edition, adopting events,
 the gallery, the posters and the sponsors have a check that reads nothing
 but the edition, and there a question that names an edition in its
 `view_args` gets that check's answer for the account in that edition, so a
-button for one edition follows what its screen allows there. Every other
-screen under those prefixes is one the enforcer keeps for the site
-administrator, and there the policy refuses everyone else, so a link or a
-control that asks for one of them, such as the current edition flag of the
-editions form, is shown to the site administrator only.
+button for one edition follows what its screen allows there. Editing,
+moving and deleting an event have a check that reads the event, and there a
+question that names an event in its `view_args` gets the answer of the check
+the enforcer runs on that screen, which reads the form only on the save of
+that event, so a button for one event follows what its screen allows for
+it. Every other screen under those prefixes is one the enforcer keeps for
+the site administrator, and there the policy refuses everyone else, so a
+link or a control that asks for one of them, such as the current edition
+flag of the editions form, is shown to the site administrator only.
 
 | Account                      | Events and editions admin | Events and Editions links |
 |------------------------------|---------------------------|---------------------------|
@@ -168,6 +179,11 @@ an edition by its staff with 403, since it cannot tell whether the save
 moves the current edition. The contract's `requires.features` names a
 feature without a version, so the floor is stated here.
 `splent_feature_editions` does not depend on this feature.
+
+The buttons of each row of the events list follow the policy from the first
+version of `splent_feature_events` after 0.4.0, which asks about the event
+of each row. With 0.4.0 the list draws every button, and the enforcer
+answers one the account's role does not open with 403.
 
 ## Develop
 
