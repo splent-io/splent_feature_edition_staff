@@ -62,6 +62,19 @@ form and only that save is refused, the save is sent back to it with the
 reason rather than answered with a bare 403, and the form shows the edition
 as it is stored.
 
+The check and the save are separate statements. The enforcer asks
+`splent_feature_editions` what the current edition would be after the save,
+and the editions view then saves, with no lock held from one to the other,
+so a change another request commits in between goes unseen. Two saves that
+each leave the current edition alone when checked can move it together, one
+editor publishing a draft that starts a week before the current edition
+while the editor of the current edition moves its start date to before the
+draft's, for instance. And a save of the flagged edition that lands while
+the site administrator flags another one puts the flag back on it, since
+every save of a flagged edition clears the other flags. The window is one
+request long, and the site administrator sees the outcome on the editions
+list and sets the current edition again there.
+
 The editions list does not offer the staff of an edition the buttons that
 add an edition, set the current one or delete one, nor the events admin its
 "+ New edition" button, since the access policy refuses those screens to

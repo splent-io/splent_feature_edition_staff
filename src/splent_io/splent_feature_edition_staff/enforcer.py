@@ -50,12 +50,13 @@ which edition is current is site-level, as admin_set_current is, so a save
 whose flag differs from the edition's own is refused to all but the site
 administrator. The site also shows another edition as current when the
 flagged one is unpublished, or, with none flagged, when the published
-edition that starts last changes. So the editor of an edition may not
-unpublish the flagged one, and a save that changes whether the edition is
-published, its start date or its number is refused when it would change
-the edition the editions feature calls current. These are SAVE_RULES. The
-editor may open the form and only the save is refused, so it goes back to
-the form with the reason flashed rather than to a bare 403.
+edition that starts last changes, the one with the higher number when two
+start on the same day. So the editor of an edition may not unpublish the
+flagged one, and a save that changes whether the edition is published, its
+start date or its number is refused when it would change the edition the
+editions feature calls current. These are SAVE_RULES. The editor may open
+the form and only the save is refused, so it goes back to the form with the
+reason flashed rather than to a bare 403.
 
 An edition id that is not all digits, from the form or the URL, is refused
 like one the account holds no role in.
@@ -272,6 +273,10 @@ def _current_edition_refusal(svc, args):
     edition before and after it, which the service works out without saving
     anything. With a version of editions too old to work that out, the save
     gets 403.
+
+    This check and the view's save are separate statements with no lock
+    held between them, so a change another request commits in between goes
+    unseen. The README says what that allows.
     """
     edition = _edition(_as_id(args.get("edition_id")))
     if edition is None:
