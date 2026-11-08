@@ -1,12 +1,10 @@
 """The button that takes a person off an edition asks first, intact.
 
-The question goes into the inline script of the button's form as JSON, so
-a quote in its translation stays part of the text the browser shows and
-cannot end the string and run the rest as code.
+The question goes into the form's data-confirm attribute, which the
+framework's confirm script reads as data, so a quote in its translation
+stays part of the text the browser shows and never runs as code.
 """
 
-import json
-import re
 from datetime import date
 from html.parser import HTMLParser
 
@@ -19,8 +17,8 @@ from splent_io.splent_feature_editions.models import Edition
 
 
 class _Confirmations(HTMLParser):
-    """The onsubmit script of each form, by where the form leads, as the
-    browser reads it once the attribute is unescaped."""
+    """The data-confirm question of each form, by where the form leads, as
+    the browser reads it once the attribute is unescaped."""
 
     def __init__(self):
         super().__init__()
@@ -28,11 +26,11 @@ class _Confirmations(HTMLParser):
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
-        if tag == "form" and attrs.get("onsubmit"):
-            self.scripts[attrs.get("action")] = attrs["onsubmit"]
+        if tag == "form" and attrs.get("data-confirm"):
+            self.scripts[attrs.get("action")] = attrs["data-confirm"]
 
 
-def test_the_question_reaches_confirm_as_one_string(test_client):
+def test_the_question_reaches_the_form_intact(test_client):
     app = test_client.application
     with app.app_context():
         edition = Edition(
@@ -63,9 +61,7 @@ def test_the_question_reaches_confirm_as_one_string(test_client):
     assert response.status_code == 200
     page = _Confirmations()
     page.feed(response.get_data(as_text=True))
-    script = page.scripts[f"/admin/editions/{ids['A']}/staff/{ids['author']}/revoke"]
-    match = re.fullmatch(r"return confirm\((.*)\)", script)
-    assert match, script
+    asked = page.scripts[f"/admin/editions/{ids['A']}/staff/{ids['author']}/revoke"]
     with app.test_request_context():
         question = gettext("Remove this person from the edition?")
-    assert json.loads(match.group(1)) == question
+    assert asked == question
