@@ -5,9 +5,7 @@
     <h1 class="h3 mb-0">{{ _('Edition staff') }}</h1>
     <p class="text-muted mb-0">{{ _('Who can manage each edition. A person only ever manages the edition they are assigned to.') }}</p>
 </div>
-{% with messages = get_flashed_messages(with_categories=true) %}
-    {% for category, message in messages %}<div class="alert alert-{{ 'danger' if category == 'danger' else 'success' }} py-2">{{ message }}</div>{% endfor %}
-{% endwith %}
+{{ flashes() }}
 <div class="card">
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
