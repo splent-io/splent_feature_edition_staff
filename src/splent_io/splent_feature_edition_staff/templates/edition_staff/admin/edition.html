@@ -21,7 +21,7 @@
                         <form method="POST" action="{{ url_for('edition_staff.admin_assign', edition_id=edition.id) }}" class="d-flex gap-1" style="max-width:260px">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                             <input type="hidden" name="email" value="{{ user.email if user else '' }}">
-                            <select name="role" class="form-select form-select-sm">
+                            <select aria-label="{{ _('Role') }}" name="role" class="form-select form-select-sm">
                                 {% for value, label in roles %}<option value="{{ value }}" {{ 'selected' if value == row.role else '' }}>{{ label }}</option>{% endfor %}
                             </select>
                             <button class="btn btn-sm btn-outline-secondary" type="submit">{{ _('Save') }}</button>
@@ -50,17 +50,17 @@
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="row g-3 align-items-end">
             <div class="col-md-5">
-                <label class="form-label">{{ _('Email') }}</label>
-                <input name="email" type="email" class="form-control" required placeholder="person@example.org">
+                <label class="form-label" for="email">{{ _('Email') }}</label>
+                <input id="email" name="email" type="email" class="form-control" required placeholder="person@example.org">
                 <div class="form-text">{{ _('An existing account is reused; a new email creates an account.') }}</div>
             </div>
             <div class="col-md-3">
-                <label class="form-label">{{ _('Password (new users)') }}</label>
-                <input name="password" type="text" class="form-control" placeholder="{{ _('min. 6 characters') }}">
+                <label class="form-label" for="password">{{ _('Password (new users)') }}</label>
+                <input id="password" name="password" type="text" class="form-control" placeholder="{{ _('min. 6 characters') }}">
             </div>
             <div class="col-md-2">
-                <label class="form-label">{{ _('Role') }}</label>
-                <select name="role" class="form-select">
+                <label class="form-label" for="role">{{ _('Role') }}</label>
+                <select id="role" aria-label="{{ _('Role') }}" name="role" class="form-select">
                     {% for value, label in roles %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
                 </select>
             </div>

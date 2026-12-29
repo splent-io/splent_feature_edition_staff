@@ -126,7 +126,7 @@ msgstr "Añadir"
 #: src/splent_io/splent_feature_edition_staff/templates/edition_staff/admin/index.html:2
 #: src/splent_io/splent_feature_edition_staff/templates/edition_staff/admin/index.html:5
 msgid "Edition staff"
-msgstr "Personal de la edición"
+msgstr "Equipo de la edición"
 
 #: src/splent_io/splent_feature_edition_staff/templates/edition_staff/admin/index.html:6
 msgid ""
@@ -149,4 +149,3 @@ msgstr "Gestionar personal"
 #: src/splent_io/splent_feature_edition_staff/templates/edition_staff/admin/index.html:23
 msgid "No editions yet."
 msgstr "Aún no hay ediciones."
-

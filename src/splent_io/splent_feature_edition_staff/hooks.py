@@ -2,6 +2,7 @@
 to anyone who is an editor of some edition (they can manage their staff)."""
 
 from flask import request, url_for
+from flask_babel import gettext as _
 from flask_login import current_user
 
 from splent_framework.hooks.template_hooks import register_template_hook
@@ -28,7 +29,7 @@ def staff_admin_link():
         f'<li class="sidebar-item {active}">'
         f'<a class="sidebar-link" href="{url_for("edition_staff.admin_index")}">'
         '<i class="align-middle" data-feather="users"></i> '
-        '<span class="align-middle">Edition staff</span>'
+        f'<span class="align-middle">{_("Edition staff")}</span>'
         "</a>"
         "</li>"
     )
