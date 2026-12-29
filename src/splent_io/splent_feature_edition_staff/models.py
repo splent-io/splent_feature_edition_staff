@@ -1,5 +1,4 @@
-from datetime import datetime
-
+from splent_framework.dates import utcnow
 from splent_framework.db import db
 
 
@@ -43,7 +42,7 @@ class EditionStaff(db.Model):
         index=True,
     )
     role = db.Column(db.String(32), nullable=False, default="author")
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    created_at = db.Column(db.DateTime, default=utcnow)
 
     def __repr__(self):
         return f"EditionStaff<u{self.user_id} e{self.edition_id} {self.role}>"
